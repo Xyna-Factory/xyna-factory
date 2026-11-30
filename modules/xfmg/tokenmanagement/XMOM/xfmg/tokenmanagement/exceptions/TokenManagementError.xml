@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExceptionStore Name="ExceptionStore" Version="1.8" xmlns="http://www.gip.com/xyna/3.0/utils/message/storage/1.1">
+  <ExceptionType BaseTypeName="XynaExceptionBase" BaseTypePath="core.exception" Code="XFMTM-00001" Label="Token Management Error" TypeName="TokenManagementError" TypePath="xfmg.tokenmanagement.exceptions">
+    <Data Label="Code" VariableName="code">
+      <Meta><Type>String</Type></Meta>
+    </Data>
+    <Data Label="Message" VariableName="message">
+      <Meta><Type>String</Type></Meta>
+    </Data>
+    <MessageText Language="EN">Token management operation failed.</MessageText>
+  </ExceptionType>
+</ExceptionStore>

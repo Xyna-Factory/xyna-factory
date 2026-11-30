@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Service xmlns="http://www.gip.com/xyna/xdev/xfractmod" Label="Revoke Token" TypeName="RevokeToken" TypePath="xfmg.tokenmanagement.wfs" Version="1.8">
+  <Operation ID="0" IsStatic="false" Label="Revoke Token" Name="RevokeToken">
+    <Input>
+      <Data ID="53" Label="Token ID" ReferenceName="Text" ReferencePath="base" VariableName="text53"/>
+    </Input>
+    <Output>
+      <Data ID="95" Label="Token Revocation Result" ReferenceName="TokenRevocationResult" ReferencePath="xfmg.tokenmanagement" VariableName="tokenRevocationResult95"/>
+    </Output>
+    <Throws>
+      <Exception Label="" ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError149"/>
+    </Throws>
+    <ServiceReference ID="16" Label="Token Management Service" ReferenceName="TokenManagementService.TokenManagement" ReferencePath="xfmg.tokenmanagement">
+      <Source RefID="15"/>
+      <Target RefID="15"/>
+    </ServiceReference>
+    <Function ID="15" Label="Revoke Token">
+      <Source RefID="16"/>
+      <Source RefID="53"/>
+      <Target RefID="16"/>
+      <Target RefID="18"/>
+      <Invoke Operation="revokeToken" ServiceID="16">
+        <Source RefID="53"/>
+      </Invoke>
+      <Receive ServiceID="16">
+        <Target RefID="18"/>
+      </Receive>
+    </Function>
+    <Data ID="18" Label="Revocation Result" ReferenceName="TokenRevocationResult" ReferencePath="xfmg.tokenmanagement" VariableName="tokenRevocationResult18">
+      <Source RefID="15"/>
+    </Data>
+    <Assign ID="1">
+      <Source RefID="18"/>
+      <Target RefID="95"/>
+      <Copy>
+        <Source RefID="18"/>
+        <Target RefID="95"/>
+      </Copy>
+    </Assign>
+  </Operation>
+</Service>

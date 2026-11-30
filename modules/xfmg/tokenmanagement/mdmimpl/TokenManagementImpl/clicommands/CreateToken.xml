@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XynaCommandLineCommand>
+  <CommandDefinition Groups="Token Management" Name="createtoken" Description="Create a token for a registered client" />
+  <Argument Name="clientid" Description="Registered client ID; use listtokenclients to discover available permission entries" />
+  <Argument Name="permissions" Description="Permission entries: all; operation:&lt;value shown by listtokenclients&gt;; or rule:&lt;condition&gt;. Each entry creates an OR rule. Detailed conditions: always(), exists('/pointer'), eq('/pointer', &lt;JSON value&gt;), in('/pointer', &lt;JSON array&gt;), all(&lt;condition&gt;,...), any(&lt;condition&gt;,...). Example: rule:all(eq('/method','tools/call'),eq('/params/name','execute';)). Quote each complete rule entry in the shell. Use -detailsJson only for clients without the json-request-rules/v1 editor." MultipleValues="true" Optional="true" />
+  <Argument Name="detailsJson" Description="Raw JSON object fallback for clients with a different policy format; normally use -permissions instead" Optional="true" />
+  <Argument Name="expiresAtUtc" Description="Token expiry as an ISO 8601 UTC timestamp, for example 2027-01-01T00:00:00Z" />
+</XynaCommandLineCommand>

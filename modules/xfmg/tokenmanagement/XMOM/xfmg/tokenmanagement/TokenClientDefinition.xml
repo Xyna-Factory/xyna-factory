@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataType Label="Token Client Definition" TypeName="TokenClientDefinition" TypePath="xfmg.tokenmanagement" Version="1.0" xmlns="http://www.gip.com/xyna/xdev/xfractmod">
+  <Data Label="Client ID" VariableName="clientId">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Display Name" VariableName="displayName">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Description" VariableName="description">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Details Schema" VariableName="detailsSchema">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Editor Hints" VariableName="editorHints">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+</DataType>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XynaCommandLineCommand>
+  <CommandDefinition Groups="Token Management" Name="revoketoken" Description="Revoke a token by its token ID" />
+  <Argument Name="tokenid" Description="Token ID returned by createtoken" />
+</XynaCommandLineCommand>

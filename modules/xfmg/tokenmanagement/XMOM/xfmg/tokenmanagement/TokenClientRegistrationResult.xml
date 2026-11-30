@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataType Label="Token Client Registration Result" TypeName="TokenClientRegistrationResult" TypePath="xfmg.tokenmanagement" Version="1.0" xmlns="http://www.gip.com/xyna/xdev/xfractmod">
+  <Data Label="Client ID" VariableName="clientId">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Status" VariableName="status">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+</DataType>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Service xmlns="http://www.gip.com/xyna/xdev/xfractmod" Label="Create Token" TypeName="CreateToken" TypePath="xfmg.tokenmanagement.wfs" Version="1.8">
+  <Operation ID="0" IsStatic="false" Label="Create Token" Name="CreateToken">
+    <Input>
+      <Data ID="49" Label="Client ID" ReferenceName="Text" ReferencePath="base" VariableName="text49"/>
+      <Data ID="91" Label="Details JSON" ReferenceName="Text" ReferencePath="base" VariableName="text91"/>
+      <Data ID="133" Label="Expires At UTC" ReferenceName="Text" ReferencePath="base" VariableName="text133"/>
+    </Input>
+    <Output>
+      <Data ID="175" Label="Issued Token" ReferenceName="IssuedToken" ReferencePath="xfmg.tokenmanagement" VariableName="issuedToken175"/>
+    </Output>
+    <Throws>
+      <Exception Label="" ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError294"/>
+    </Throws>
+    <ServiceReference ID="12" Label="Token Management Service" ReferenceName="TokenManagementService.TokenManagement" ReferencePath="xfmg.tokenmanagement">
+      <Source RefID="11"/>
+      <Target RefID="11"/>
+    </ServiceReference>
+    <Function ID="11" Label="Create Token">
+      <Source RefID="12"/>
+      <Source RefID="49"/>
+      <Source RefID="91"/>
+      <Source RefID="133"/>
+      <Target RefID="12"/>
+      <Target RefID="14"/>
+      <Invoke Operation="createToken" ServiceID="12">
+        <Source RefID="49">
+          <Meta>
+            <LinkType>UserConnected</LinkType>
+          </Meta>
+        </Source>
+        <Source RefID="91">
+          <Meta>
+            <LinkType>UserConnected</LinkType>
+          </Meta>
+        </Source>
+        <Source RefID="133">
+          <Meta>
+            <LinkType>UserConnected</LinkType>
+          </Meta>
+        </Source>
+      </Invoke>
+      <Receive ServiceID="12">
+        <Target RefID="14"/>
+      </Receive>
+    </Function>
+    <Data ID="14" Label="Issued Token" ReferenceName="IssuedToken" ReferencePath="xfmg.tokenmanagement" VariableName="issuedToken14">
+      <Source RefID="11"/>
+    </Data>
+    <Assign ID="1">
+      <Source RefID="14"/>
+      <Target RefID="175"/>
+      <Copy>
+        <Source RefID="14"/>
+        <Target RefID="175"/>
+      </Copy>
+    </Assign>
+  </Operation>
+</Service>

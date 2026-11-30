@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataType Label="Token Revocation Result" TypeName="TokenRevocationResult" TypePath="xfmg.tokenmanagement" Version="1.0" xmlns="http://www.gip.com/xyna/xdev/xfractmod">
+  <Data Label="Token ID" VariableName="tokenId">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Status" VariableName="status">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+</DataType>

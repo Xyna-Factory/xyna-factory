@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XynaCommandLineCommand>
+  <CommandDefinition Groups="Token Management" Name="listtokenclients" Description="List registered token clients and their permission entries" />
+</XynaCommandLineCommand>

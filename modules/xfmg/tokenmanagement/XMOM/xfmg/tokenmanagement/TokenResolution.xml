@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataType Label="Token Resolution" TypeName="TokenResolution" TypePath="xfmg.tokenmanagement" Version="1.0" xmlns="http://www.gip.com/xyna/xdev/xfractmod">
+  <Data Label="Status" VariableName="status">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Token ID" VariableName="tokenId">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Expires At UTC" VariableName="expiresAtUtc">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Details JSON" VariableName="detailsJson">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+</DataType>
