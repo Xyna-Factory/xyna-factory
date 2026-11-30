@@ -325,7 +325,7 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
         .removeDeploymentHandler(new RevisionChangeUnDeploymentHandler(McpServerFilter::invalidateRevisions));
 
     XynaFactory.getInstance().getProcessing().getWorkflowEngine().getDeploymentHandling()
-        .removeDeploymentHandler(new RevisionChangeUnDeploymentHandler(McpServerFilter::invalidateRevisions));
+        .removeUndeploymentHandler(new RevisionChangeUnDeploymentHandler(McpServerFilter::invalidateRevisions));
 
   }
 
