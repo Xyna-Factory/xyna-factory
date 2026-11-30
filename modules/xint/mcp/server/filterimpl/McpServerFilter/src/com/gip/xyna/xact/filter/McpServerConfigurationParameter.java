@@ -40,11 +40,24 @@ public class McpServerConfigurationParameter extends FilterConfigurationParamete
               en("Endpoint of the MCP Server").build()) //
           .optional().defaultValue("/mcp").build(); //
 
-  protected static final List<StringParameter<?>> ALL_PARAMETERS = StringParameter.asList(ENDPOINT);
+  public static final StringParameter<Boolean> TOKEN_REQUIRED =
+      StringParameter.typeBoolean("tokenRequired"). //
+          documentation(Documentation. //
+              en("Require a valid bearer token for every MCP request").build()) //
+          .optional().defaultValue(false).build();
+
+  public static final StringParameter<String> TOKEN_CLIENT_ID =
+      StringParameter.typeString("tokenClientId"). //
+          documentation(Documentation. //
+              en("Stable audience identifier registered with TokenManagement").build()) //
+          .optional().build();
+
+  protected static final List<StringParameter<?>> ALL_PARAMETERS =
+      StringParameter.asList(ENDPOINT, TOKEN_REQUIRED, TOKEN_CLIENT_ID);
 
   private String endpoint;
-
-
+  private boolean tokenRequired;
+  private String tokenClientId;
   @Override
   public List<StringParameter<?>> getAllStringParameters() {
     return ALL_PARAMETERS;
@@ -55,6 +68,14 @@ public class McpServerConfigurationParameter extends FilterConfigurationParamete
   public McpServerConfigurationParameter build(Map<String, Object> paramMap) throws XACT_InvalidFilterConfigurationParameterValueException {
     McpServerConfigurationParameter param = new McpServerConfigurationParameter();
     param.endpoint = ENDPOINT.getFromMap(paramMap);
+    param.tokenRequired = TOKEN_REQUIRED.getFromMap(paramMap);
+    param.tokenClientId = TOKEN_CLIENT_ID.getFromMap(paramMap);
+    if (param.tokenRequired && (param.tokenClientId == null || param.tokenClientId.trim().isEmpty())) {
+      throw new XACT_InvalidFilterConfigurationParameterValueException("tokenClientId");
+    }
+    if (param.tokenClientId != null) {
+      param.tokenClientId = param.tokenClientId.trim();
+    }
     return param;
   }
 
@@ -62,4 +83,13 @@ public class McpServerConfigurationParameter extends FilterConfigurationParamete
   public String getEndpoint() {
     return endpoint;
   }
+
+  public boolean isTokenRequired() {
+    return tokenRequired;
+  }
+
+  public String getTokenClientId() {
+    return tokenClientId;
+  }
+
 }
