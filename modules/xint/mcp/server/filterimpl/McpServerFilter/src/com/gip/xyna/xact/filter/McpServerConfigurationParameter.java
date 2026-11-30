@@ -22,6 +22,7 @@ package com.gip.xyna.xact.filter;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import com.gip.xyna.utils.misc.Documentation;
 import com.gip.xyna.utils.misc.StringParameter;
 import com.gip.xyna.xact.exceptions.XACT_InvalidFilterConfigurationParameterValueException;
@@ -32,6 +33,7 @@ import com.gip.xyna.xdev.xfractmod.xmdm.FilterConfigurationParameter;
 public class McpServerConfigurationParameter extends FilterConfigurationParameter {
 
   private static final long serialVersionUID = 1L;
+  private static final String TOKEN_CLIENT_ID_PREFIX = "mcpserver:";
 
   public static final StringParameter<String> ENDPOINT = //
       StringParameter.typeString("endpoint"). //
@@ -49,7 +51,7 @@ public class McpServerConfigurationParameter extends FilterConfigurationParamete
   public static final StringParameter<String> TOKEN_CLIENT_ID =
       StringParameter.typeString("tokenClientId"). //
           documentation(Documentation. //
-              en("Stable audience identifier registered with TokenManagement").build()) //
+              en("TokenManagement audience identifier, prefixed with mcpserver:").build()) //
           .optional().build();
 
   protected static final List<StringParameter<?>> ALL_PARAMETERS =
@@ -58,6 +60,16 @@ public class McpServerConfigurationParameter extends FilterConfigurationParamete
   private String endpoint;
   private boolean tokenRequired;
   private String tokenClientId;
+  private final transient Consumer<McpServerConfigurationParameter> onBuilt;
+
+  public McpServerConfigurationParameter() {
+    this(null);
+  }
+
+  McpServerConfigurationParameter(Consumer<McpServerConfigurationParameter> onBuilt) {
+    this.onBuilt = onBuilt;
+  }
+
   @Override
   public List<StringParameter<?>> getAllStringParameters() {
     return ALL_PARAMETERS;
@@ -69,12 +81,11 @@ public class McpServerConfigurationParameter extends FilterConfigurationParamete
     McpServerConfigurationParameter param = new McpServerConfigurationParameter();
     param.endpoint = ENDPOINT.getFromMap(paramMap);
     param.tokenRequired = TOKEN_REQUIRED.getFromMap(paramMap);
-    param.tokenClientId = TOKEN_CLIENT_ID.getFromMap(paramMap);
-    if (param.tokenRequired && (param.tokenClientId == null || param.tokenClientId.trim().isEmpty())) {
-      throw new XACT_InvalidFilterConfigurationParameterValueException("tokenClientId");
-    }
-    if (param.tokenClientId != null) {
-      param.tokenClientId = param.tokenClientId.trim();
+    String configuredId = TOKEN_CLIENT_ID.getFromMap(paramMap);
+    String clientId = configuredId == null ? "" : configuredId.trim();
+    param.tokenClientId = clientId.startsWith(TOKEN_CLIENT_ID_PREFIX) ? clientId : TOKEN_CLIENT_ID_PREFIX + clientId;
+    if (onBuilt != null) {
+      onBuilt.accept(param);
     }
     return param;
   }

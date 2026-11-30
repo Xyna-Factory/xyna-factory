@@ -1,7 +1,9 @@
 <Filter>
 	<AdditionalDependencies>
-		<!-- <Datatype>fullyQualifiedMdmType</Datatype>
-		<XynaProperty>propertyName</XynaProperty>
-		<Workflow>workflow</Workflow> -->
+		<Datatype>base.Text</Datatype>
+		<Datatype>xfmg.tokenmanagement.TokenClientDefinition</Datatype>
+		<Datatype>xfmg.tokenmanagement.TokenClientRegistrationResult</Datatype>
+		<Datatype>xfmg.tokenmanagement.TokenManagementService</Datatype>
+		<ExceptionType>xfmg.tokenmanagement.exceptions.TokenManagementError</ExceptionType>
 	</AdditionalDependencies>
 </Filter>

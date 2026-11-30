@@ -34,6 +34,7 @@ import com.gip.xyna.xact.filter.methods.McpToolsCall;
 import com.gip.xyna.xact.filter.methods.McpToolsList;
 import com.gip.xyna.xact.trigger.HTTPTriggerConnection;
 import com.gip.xyna.xact.trigger.HTTPTriggerConnection.Method;
+import com.gip.xyna.xact.trigger.FilterInformation.FilterInstanceInformation;
 import com.gip.xyna.xact.trigger.SocketNotAvailableException;
 import com.gip.xyna.xdev.xfractmod.xmdm.ConnectionFilter;
 import com.gip.xyna.xdev.xfractmod.xmdm.ConnectionFilterInstance;
@@ -44,14 +45,13 @@ import com.gip.xyna.xfmg.xfctrl.revisionmgmt.Application;
 import com.gip.xyna.xfmg.xfctrl.revisionmgmt.RevisionManagement;
 import com.gip.xyna.xfmg.xfctrl.revisionmgmt.RuntimeContext;
 import com.gip.xyna.xfmg.xfctrl.revisionmgmt.Workspace;
-import com.gip.xyna.xprc.XynaOrderCreationParameter;
-import com.gip.xyna.xprc.xpce.dispatcher.DestinationKey;
 import com.gip.xyna.xprc.xfractwfe.base.DeploymentHandling;
 import com.gip.xyna.xprc.xfractwfe.base.RevisionChangeUnDeploymentHandler;
 import base.Text;
 import xact.templates.Document;
 import xfmg.tokenmanagement.TokenClientDefinition;
 import xfmg.tokenmanagement.TokenClientRegistrationResult;
+import xfmg.tokenmanagement.TokenManagementService;
 import xfmg.xfctrl.datamodel.json.JSONObject;
 import xfmg.xfctrl.datamodel.json.JSONValue;
 
@@ -59,6 +59,8 @@ import com.gip.xyna.CentralFactoryLogging;
 import com.gip.xyna.XynaFactory;
 import com.gip.xyna.utils.exceptions.XynaException;
 import com.gip.xyna.utils.misc.JsonBuilder;
+import com.gip.xyna.utils.misc.StringParameter;
+import com.gip.xyna.utils.misc.StringParameter.StringParameterParsingException;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.Charset;
@@ -101,6 +103,9 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   private static final Map<Integer, McpPrimitivesData> infoPerTrigger = new ConcurrentHashMap<>();
   private static final Map<String, String> registeredDefinitionsByClientId = new ConcurrentHashMap<>();
   private volatile boolean tokenRequired;
+  private boolean instanceRevisionSet;
+  private EventListener<?, ?> pendingDeployment;
+  private McpServerConfigurationParameter deployedConfiguration;
 
 
   /**
@@ -109,7 +114,15 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
    */
   @Override
   public FilterConfigurationParameter createFilterConfigurationTemplate() {
-    return new McpServerConfigurationParameter();
+    return pendingDeployment == null ? new McpServerConfigurationParameter()
+        : new McpServerConfigurationParameter(this::completeDeployment);
+  }
+
+
+  @Override
+  public void setRevision(long revision) {
+    super.setRevision(revision);
+    instanceRevisionSet = true;
   }
 
 
@@ -148,11 +161,9 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
     }
 
     try {
-      ensureTokenClientRegistration(config, tc.getTrigger().hashCode(), false);
+      ensureTokenClientRegistration(config, tc.getTrigger().hashCode(), getRevision(), false);
     } catch (XynaException e) {
-      if (config.getTokenClientId() != null && !config.getTokenClientId().trim().isEmpty()) {
-        registeredDefinitionsByClientId.remove(config.getTokenClientId());
-      }
+      registeredDefinitionsByClientId.remove(config.getTokenClientId());
       if (tokenRequired) {
         throw e;
       }
@@ -295,15 +306,11 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   }
 
 
-  private void ensureTokenClientRegistration(McpServerConfigurationParameter config, int triggerHash, boolean force)
+  private void ensureTokenClientRegistration(McpServerConfigurationParameter config, int triggerHash, long revision, boolean force)
       throws XynaException {
-    if (config == null || config.getTokenClientId() == null || config.getTokenClientId().trim().isEmpty()) {
-      return;
-    }
-
     synchronized (registeredDefinitionsByClientId) {
       McpPrimitivesData primitivesData =
-          infoPerTrigger.computeIfAbsent(triggerHash, x -> new McpPrimitivesData(getRevision()));
+          infoPerTrigger.computeIfAbsent(triggerHash, x -> new McpPrimitivesData(revision));
       TokenClientDefinition definition = McpTokenClientDefinition.build(config.getTokenClientId(), primitivesData);
       String definitionContent = definition.toXml("", false);
       String clientId = config.getTokenClientId();
@@ -311,14 +318,9 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
         return;
       }
 
-      DestinationKey destination =
-          new DestinationKey("xfmg.tokenmanagement.wfs.RegisterOrUpdateTokenClient");
-      XynaOrderCreationParameter xocp = new XynaOrderCreationParameter(destination, definition);
-      GeneralXynaObject response =
-          XynaFactory.getInstance().getProcessing().startOrderSynchronously(xocp);
+      TokenClientRegistrationResult response = TokenManagementService.registerOrUpdateTokenClient(definition);
 
-      if (!(response instanceof TokenClientRegistrationResult)
-          || !"REGISTERED".equals(((TokenClientRegistrationResult) response).getStatus())) {
+      if (response == null || !"REGISTERED".equals(response.getStatus())) {
         throw new XynaException("TokenManagement did not register the MCP token client");
       }
 
@@ -328,38 +330,16 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
 
 
   private void unregisterTokenClient(McpServerConfigurationParameter config) {
-    if (config == null || config.getTokenClientId() == null || config.getTokenClientId().trim().isEmpty()) {
-      return;
-    }
-
     try {
-      DestinationKey destination =
-          new DestinationKey("xfmg.tokenmanagement.wfs.UnregisterTokenClient");
-      XynaOrderCreationParameter xocp =
-          new XynaOrderCreationParameter(destination, new Text(config.getTokenClientId()));
-      GeneralXynaObject response =
-          XynaFactory.getInstance().getProcessing().startOrderSynchronously(xocp);
-      if (!(response instanceof TokenClientRegistrationResult)
-          || !"UNREGISTERED".equals(((TokenClientRegistrationResult) response).getStatus())) {
+      TokenClientRegistrationResult response = TokenManagementService.unregisterTokenClient(new Text(config.getTokenClientId()));
+      if (response == null || !"UNREGISTERED".equals(response.getStatus())) {
         throw new XynaException("TokenManagement did not unregister the MCP token client");
       }
-      registeredDefinitionsByClientId.remove(config.getTokenClientId());
     } catch (XynaException e) {
       logger.warn("Could not unregister MCP token client " + config.getTokenClientId(), e);
+    } finally {
+      registeredDefinitionsByClientId.remove(config.getTokenClientId());
     }
-  }
-
-
-  private McpServerConfigurationParameter getDeployedConfiguration(EventListener triggerInstance) {
-    if (triggerInstance == null || triggerInstance.getAllFilters() == null) {
-      return null;
-    }
-    for (ConnectionFilterInstance<?> filterInstance : triggerInstance.getAllFilters()) {
-      if (filterInstance.getCF() == this) {
-        return (McpServerConfigurationParameter) filterInstance.getConfiguration();
-      }
-    }
-    return null;
   }
 
 
@@ -399,23 +379,72 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   public void onDeployment(EventListener triggerInstance) {
     super.onDeployment(triggerInstance);
 
-    McpServerConfigurationParameter config = getDeployedConfiguration(triggerInstance);
-    if (config == null) {
-      throw new IllegalStateException("Could not locate MCP filter instance configuration during deployment");
+    ClassLoaderBase loader = (ClassLoaderBase) getClass().getClassLoader();
+    if (loader.getParentRevision() != null) {
+      return;
     }
 
-    try {
-      ensureTokenClientRegistration(config, triggerInstance.hashCode(), true);
-    } catch (XynaException e) {
-      if (config.getTokenClientId() != null && !config.getTokenClientId().trim().isEmpty()) {
-        registeredDefinitionsByClientId.remove(config.getTokenClientId());
+    // Normal deployment sets the revision and then parses configuration on this object.
+    // Classloader reload calls the hook on a fresh object and leaves existing instances attached.
+    if (instanceRevisionSet) {
+      pendingDeployment = triggerInstance;
+    } else {
+      registerReloadedInstances(triggerInstance, loader.getRevision());
+      addRevisionHandlers();
+    }
+  }
+
+
+  private void completeDeployment(McpServerConfigurationParameter config) {
+    EventListener<?, ?> trigger = pendingDeployment;
+    if (trigger != null) {
+      pendingDeployment = null;
+      registerOnDeployment(config, trigger.hashCode(), getRevision());
+      deployedConfiguration = config;
+      addRevisionHandlers();
+    }
+  }
+
+
+  private void registerReloadedInstances(EventListener<?, ?> trigger, long filterRevision) {
+    for (ConnectionFilterInstance<?> instance : trigger.getAllFilters()) {
+      Class<?> filterClass = instance.getCF().getClass();
+      if (!getClass().getName().equals(filterClass.getName())
+          || ((ClassLoaderBase) filterClass.getClassLoader()).getRevision() != filterRevision) {
+        continue;
       }
+
+      try {
+        FilterInstanceInformation stored = XynaFactory.getInstance().getActivation().getActivationTrigger()
+            .getFilterInstanceInformation(instance.getInstanceName(), instance.getRevision());
+        if (stored == null) {
+          throw new IllegalStateException("No stored configuration for MCP filter " + instance.getInstanceName());
+        }
+        McpServerConfigurationParameter template = new McpServerConfigurationParameter();
+        McpServerConfigurationParameter config =
+            template.build(StringParameter.parse(stored.getConfiguration()).with(template.getAllStringParameters()));
+        registerOnDeployment(config, trigger.hashCode(), instance.getRevision());
+      } catch (StringParameterParsingException | XynaException e) {
+        throw new IllegalStateException("Could not load configuration for MCP filter " + instance.getInstanceName(), e);
+      }
+    }
+  }
+
+
+  private void registerOnDeployment(McpServerConfigurationParameter config, int triggerHash, long revision) {
+    try {
+      ensureTokenClientRegistration(config, triggerHash, revision, true);
+    } catch (XynaException e) {
+      registeredDefinitionsByClientId.remove(config.getTokenClientId());
       if (config.isTokenRequired()) {
         throw new IllegalStateException("MCP token client registration failed", e);
       }
       logger.warn("MCP token client registration failed; legacy tokenless mode remains available", e);
     }
+  }
 
+
+  private void addRevisionHandlers() {
     XynaFactory.getInstance().getProcessing().getWorkflowEngine().getDeploymentHandling()
         .addDeploymentHandler(DeploymentHandling.PRIORITY_REMOTESERIALIZATION,
                               new RevisionChangeUnDeploymentHandler(McpServerFilter::invalidateRevisions));
@@ -436,11 +465,9 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   public void onUndeployment(EventListener triggerInstance) {
     super.onUndeployment(triggerInstance);
 
-    McpServerConfigurationParameter config = getDeployedConfiguration(triggerInstance);
-    if (config == null) {
-      logger.warn("Could not locate MCP filter instance configuration during undeployment");
-    } else {
-      unregisterTokenClient(config);
+    pendingDeployment = null;
+    if (deployedConfiguration != null) {
+      unregisterTokenClient(deployedConfiguration);
     }
 
     XynaFactory.getInstance().getProcessing().getWorkflowEngine().getDeploymentHandling()
