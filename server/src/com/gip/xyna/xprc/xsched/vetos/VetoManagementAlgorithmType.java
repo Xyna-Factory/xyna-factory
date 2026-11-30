@@ -186,6 +186,7 @@ public enum VetoManagementAlgorithmType implements DocumentedEnum {
     }
     
   },
+
   SharedResourceManagement( Documentation.
                   en("Usage of shared resource management").
                   de("Speicherung über Shared Resource Management").
@@ -195,9 +196,28 @@ public enum VetoManagementAlgorithmType implements DocumentedEnum {
                 public VetoManagementInterface instantiate(ClusterMode mode) throws XynaException {
                   return new VM_SharedResource();
                 }
-              }
-  
-  ;
+              },
+
+  separateThread_legacy( Documentation.
+      en("Separate-thread veto algorithm without shared-veto support; shared veto names are treated as exclusive").
+      de("Veto-Algorithmus ohne Shared-Veto-Unterstuetzung; Shared-Veto-Namen werden exklusiv belegt").
+      build()
+      ) {
+    @Override
+    public boolean isClusterable() {
+      return true;
+    }
+
+    @Override
+    public VetoManagementInterface instantiate(ClusterMode mode) throws XynaException {
+      return com.gip.xyna.xprc.xsched.vetos.legacy.VM_SeparateThread.instantiate(mode);
+    }
+
+    @Override
+    public void switchClusteredLocal(VetoManagementInterface vmAlgorithm, RMIClusterProvider clusterProvider, ClusterMode mode) {
+      com.gip.xyna.xprc.xsched.vetos.legacy.VM_SeparateThread.switchClusteredLocal(vmAlgorithm, clusterProvider, mode);
+    }
+  };
   
   
   private static final Logger logger = CentralFactoryLogging.getLogger(VetoManagementAlgorithmType.class);
