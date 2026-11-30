@@ -33,7 +33,7 @@ public class ShowwftraceImpl extends XynaCommandImplementation<Showwftrace> {
   public void execute(OutputStream statusOutputStream, Showwftrace payload) throws XynaException {
     Long id;
     try {
-      id = new Long(payload.getId());
+      id = Long.valueOf(payload.getId());
     } catch (NumberFormatException nfe) {
       writeToCommandLine(statusOutputStream, "Invalid ID (" + payload.getId() + ").");
       return;

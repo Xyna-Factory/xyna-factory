@@ -43,7 +43,8 @@ public class XynaThreadFactory implements ThreadFactory {
     this("Worker", priority);
   }
 
-
+  //TODO: Remove AccessController wrapper once the java version baseline moves to JAVA 25 
+  @SuppressWarnings("removal")
   public Thread newThread(final Runnable r) {
     // classloaderleaks verhindern: vergleiche http://wasdynacache.blogspot.de/2012/01/websphere-classloader-memory-leak.html
     // oder im internet nach "classloader protectiondomain thread" suchen...
