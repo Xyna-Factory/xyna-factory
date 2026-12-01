@@ -39,7 +39,7 @@ public class ModifycronImpl extends XynaCommandImplementation<Modifycron> {
   public void execute(OutputStream statusOutputStream, Modifycron payload) throws XynaException {
     Long id = null;
     try {
-      id = new Long(payload.getId());
+      id = Long.valueOf(payload.getId());
     }
     catch (NumberFormatException e) {
       writeLineToCommandLine(statusOutputStream, "Unparsable ID: " + payload.getId() + ", must be Long.");
@@ -92,7 +92,7 @@ public class ModifycronImpl extends XynaCommandImplementation<Modifycron> {
 
     if (payload.getFirstExecutionTime() != null) {
       try {
-        firstStartupTime = new Long(payload.getFirstExecutionTime());
+        firstStartupTime = Long.valueOf(payload.getFirstExecutionTime());
 
         if (firstStartupTime == 0) {
           firstStartupTime = System.currentTimeMillis();
