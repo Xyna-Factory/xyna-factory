@@ -28,7 +28,6 @@ import com.gip.xyna.xmcp.xfcli.XynaFactoryCLIConnection.CommandExecution;
 import com.gip.xyna.xprc.xsched.VetoManagement;
 import com.gip.xyna.xprc.xsched.vetos.VM_SeparateThread;
 import com.gip.xyna.xprc.xsched.vetos.VetoManagementAlgorithmType;
-import com.gip.xyna.xprc.xsched.vetos.cache.VetoCache;
 
 
 public class ListVetoCache implements CommandExecution {
@@ -36,22 +35,24 @@ public class ListVetoCache implements CommandExecution {
   public void execute(AllArgs allArgs, CommandLineWriter clw) throws Exception {
     
     VetoManagement vm = XynaFactory.getInstance().getProcessing().getXynaScheduler().getVetoManagement();
-    if( vm.getAlgorithmType() != VetoManagementAlgorithmType.SeparateThread ) {
+    List<List<String>> vcData;
+    if (vm.getAlgorithmType() == VetoManagementAlgorithmType.separateThread_legacy) {
+      com.gip.xyna.xprc.xsched.vetos.legacy.VM_SeparateThread algorithm =
+          (com.gip.xyna.xprc.xsched.vetos.legacy.VM_SeparateThread) vm.getVMAlgorithm();
+      vcData = algorithm.getVetoCache().exportVetoCacheData();
+    } else if (vm.getAlgorithmType() == VetoManagementAlgorithmType.SeparateThread) {
+      vcData = ((VM_SeparateThread) vm.getVMAlgorithm()).getVetoCache().exportVetoCacheData();
+    } else {
       clw.writeLineToCommandLine( "Algorithm "+vm.getAlgorithmType()+" does not use VetoCache.");
       return;
     }
     
-    VM_SeparateThread vmAlgorithm = (VM_SeparateThread)vm.getVMAlgorithm(); 
-    
-    
-    VetoCache vc = vmAlgorithm.getVetoCache();
-    int size = vc.size();
-    if( size == 0 ) {
+    if( vcData.isEmpty() ) {
       clw.writeLineToCommandLine( "No entries in vetoCache" );
       return;
     }
     
-    VetoCacheTableFormatter vctf = new VetoCacheTableFormatter(vc);
+    VetoCacheTableFormatter vctf = new VetoCacheTableFormatter(vcData);
     clw.writeLineToCommandLine( vctf.getRows().size() +" entries in vetoCache" );
     
     StringBuilder output = new StringBuilder();
@@ -67,8 +68,8 @@ public class ListVetoCache implements CommandExecution {
 
     private List<List<String>> vcData;
     
-    public VetoCacheTableFormatter(VetoCache vc) {
-      vcData = vc.exportVetoCacheData();
+    public VetoCacheTableFormatter(List<List<String>> vcData) {
+      this.vcData = vcData;
     }
 
     @Override

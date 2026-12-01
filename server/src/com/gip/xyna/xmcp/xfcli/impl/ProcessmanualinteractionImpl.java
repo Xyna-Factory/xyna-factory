@@ -36,7 +36,7 @@ public class ProcessmanualinteractionImpl extends XynaCommandImplementation<Proc
 
     Long id;
     try {
-      id = new Long(payload.getId());
+      id = Long.valueOf(payload.getId());
     } catch (NumberFormatException nfe) {
       writeLineToCommandLine(statusOutputStream, "Invalid ID (", payload.getId(), ").");
       return;

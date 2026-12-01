@@ -289,7 +289,7 @@ public class IPv4Address implements Serializable {
 
   @Override
   public int hashCode() {
-    return new Long(getAsLong()).hashCode();
+    return Long.valueOf(getAsLong()).hashCode();
   }
 
   @Override

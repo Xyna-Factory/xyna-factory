@@ -24,6 +24,7 @@ import com.gip.xyna.xprc.xsched.vetos.cache.VetoCache;
 public class XynaSchedulerCustomisationVetos {
 
   private VetoCache vetoCache;
+  private com.gip.xyna.xprc.xsched.vetos.legacy.cache.VetoCache legacyVetoCache;
 
   public void listExtendedSchedulerInfo(StringBuilder sb) {
     VetoManagement vm = XynaFactory.getInstance().getProcessing().getXynaScheduler().getVetoManagement();
@@ -33,17 +34,27 @@ public class XynaSchedulerCustomisationVetos {
   public void beginScheduling(long schedulingRunNumber) {
     if( vetoCache != null ) {
       vetoCache.beginScheduling(schedulingRunNumber);
+    } else if (legacyVetoCache != null) {
+      legacyVetoCache.beginScheduling(schedulingRunNumber);
     }
   }
   
   public void endScheduling() {
     if( vetoCache != null ) {
       vetoCache.endScheduling();
+    } else if (legacyVetoCache != null) {
+      legacyVetoCache.endScheduling();
     }
   }
 
   public void setVetoCache(VetoCache vetoCache) {
     this.vetoCache = vetoCache;
+    this.legacyVetoCache = null;
+  }
+
+  public void setLegacyVetoCache(com.gip.xyna.xprc.xsched.vetos.legacy.cache.VetoCache vetoCache) {
+    this.legacyVetoCache = vetoCache;
+    this.vetoCache = null;
   }
 
 }

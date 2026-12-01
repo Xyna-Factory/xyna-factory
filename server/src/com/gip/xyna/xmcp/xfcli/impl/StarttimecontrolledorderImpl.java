@@ -69,7 +69,7 @@ public class StarttimecontrolledorderImpl extends XynaCommandImplementation<Star
     boolean isISOTimeStamp = false;
     
     try {
-      firstStartupTime = new Long(payload.getFirstExecutionTime());
+      firstStartupTime = Long.valueOf(payload.getFirstExecutionTime());
     } catch (NumberFormatException e) {
       try {
         firstStartupTime = CronLikeOrderCreationParameter.parseDate(payload.getFirstExecutionTime(), timeZone);

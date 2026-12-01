@@ -171,7 +171,7 @@ public class BatchProcessCustomizationStorable extends Storable<BatchProcessCust
           if( value == null ) {
             return old; //keine Änderung: (1 + null => 1);
           } else {
-            return new Double(old.doubleValue()+value.doubleValue()); //Änderung: (1 + 2 => 3)
+            return Double.valueOf(old.doubleValue()+value.doubleValue()); //Änderung: (1 + 2 => 3)
           }
         }
       }

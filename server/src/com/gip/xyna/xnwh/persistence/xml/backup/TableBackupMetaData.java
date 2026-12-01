@@ -124,7 +124,7 @@ public class TableBackupMetaData {
       }
     }
     // wenn alle backups alt genug sind
-    return new Long(-1L);
+    return -1L;
   }
     
 }

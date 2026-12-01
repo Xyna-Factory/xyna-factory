@@ -584,7 +584,7 @@ public class XynaFactoryCommandLineInterface extends Thread {
     }
     
     try {
-      Class xs = XynaClassLoader.getInstance().loadClass(XynaFactoryCommandLineInterface.class.getName());
+      Class<?> xs = XynaClassLoader.getInstance().loadClass(XynaFactoryCommandLineInterface.class.getName());
       // aufruf von start-methode. ohne reflection gibt es eine classcastexception, weil die klasse zu der man castet
       // hier in der klasse mit dem zugehörigen classloader geladen wurde und deshalb anders ist als
       // die von dem classloaderdispatcher geladene klasse.

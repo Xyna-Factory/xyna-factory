@@ -29,13 +29,13 @@ public class FileBackupMetaData {
   private boolean _oldEnoughForDeletion = false;
   
   public FileBackupMetaData(long transactionId, File file) {
-    _transactionId = new Long(transactionId);
+    _transactionId = Long.valueOf(transactionId);
     _file = file;
     _timestamp = System.currentTimeMillis();
   }
   
   public FileBackupMetaData(long transactionId, File file, long timestamp) {
-    _transactionId = new Long(transactionId);
+    _transactionId = Long.valueOf(transactionId);
     _file = file;
     _timestamp = timestamp;
   }
