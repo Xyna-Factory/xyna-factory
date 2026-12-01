@@ -32,7 +32,7 @@ public class RemovecronImpl extends XynaCommandImplementation<Removecron> {
 
     Long id = null;
     try {
-      id = new Long(payload.getId());
+      id = Long.valueOf(payload.getId());
     } catch (NumberFormatException e) {
       writeLineToCommandLine(statusOutputStream, "Unparsable ID: " + payload.getId() + ", must be Long.");
     }

@@ -146,7 +146,7 @@ public class OrdertypeInformation extends Storable<OrdertypeInformation> {
   
   @Override
   public int hashCode() {
-    return this.ordertypeName.hashCode() ^ (31 * new Long(revision).hashCode());
+    return this.ordertypeName.hashCode() ^ (31 * Long.valueOf(revision).hashCode());
   }
 
 }

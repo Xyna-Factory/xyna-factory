@@ -105,8 +105,6 @@ public class XynaFactoryCLIConnection extends XynaRunnable {
 
   private static Logger logger = CentralFactoryLogging.getLogger(XynaFactoryCLIConnection.class);
 
-  @Deprecated // use createuser with -e (encrypted) flag instead
-  public static final String COMMAND_CREATE_USER_WITH_HASHPASS = "createuserhashpass"; //intentional not included in help
 
   public static final String COMMAND_STOP = "stop";
   public static final String COMMAND_START = "start";
@@ -128,7 +126,6 @@ public class XynaFactoryCLIConnection extends XynaRunnable {
   public static final String COMMAND_ENCRYPT_FOR_SECURE_STORAGE = "encrypt";
   
   private static final String COMMAND_PERSISTENCELAYER_DETAILS = "showpldetails";
-  private static final String COMMAND_CODEACCESS_DETAILS = "showcodeaccessdetails";
   
   public static final String COMMAND_CALL_GC = "gc";
   public static final String COMMAND_LIST_PHANTOMS = "phantoms";
@@ -183,7 +180,6 @@ public class XynaFactoryCLIConnection extends XynaRunnable {
     executionMap.put(COMMAND_LIST_CLASSLOADER_STATISTICS, new ListClassloaderInfo() );
     executionMap.put(COMMAND_LIST_PHANTOMS, new ResolveAndListPhantoms() );
     executionMap.put(COMMAND_STOP, new Stop() );
-    executionMap.put(COMMAND_CREATE_USER_WITH_HASHPASS, new CreateUserWithHashpass() );
     executionMap.put(COMMAND_CALL_GC, new GarbageCollection() );
     executionMap.put(COMMAND_EXPORT_CODEGROUPS, new ExportExceptionCodeGroups() );
     executionMap.put(COMMAND_IMPORT_CODEGROUPS, new ImportExceptionCodeGroups() );
@@ -326,6 +322,11 @@ public class XynaFactoryCLIConnection extends XynaRunnable {
           break;
         case additional:
           allArgs.addAdditional(value);
+          break;
+        default :
+          if (logger.isDebugEnabled()) {
+            logger.debug("addToAllArgs called with unexpected mode: " + mode);
+          }
           break;
       }
     }
@@ -548,11 +549,6 @@ public class XynaFactoryCLIConnection extends XynaRunnable {
       return false;
     }
   }
-  
-
-  private boolean getInitiatlizingOrShuttingDown() {
-    return XynaFactory.getStatusCodeSLESLike() == ReturnCode.STATUS_UP_AND_RUNNING;
-  }
 
 
   public static Collection<CommandIdentification> buildCommandIdentification(AllArgs aa) {
@@ -592,28 +588,11 @@ public class XynaFactoryCLIConnection extends XynaRunnable {
     }
     return parts;
   }
-  
-  @Deprecated // use createuser with -e (encrypted) flag instead
-  private static class CreateUserWithHashpass implements CommandExecution {
-    public void execute(AllArgs allArgs, CommandLineWriter clw) throws Exception {
-      if (allArgs.getArgCount() < 3) {
-        throw new XMCP_INVALID_PARAMETERNUMBER("userIdentifier, roleName, passwordHash");
-      } 
-      if (XynaFactory.getInstance().getFactoryManagementPortal().createUser(allArgs.getArg(0), allArgs.getArg(1), allArgs.getArg(2), true)) {
-        clw.writeToCommandLine("User '" + allArgs.getArg(0) + "' was succesfully created\n");
-      } else {
-        clw.writeToCommandLine("User '" + allArgs.getArg(0) + "' could not be created\n");
-      }
-    }
-  }
 
 
   private static class GarbageCollection implements CommandExecution {
     public void execute(AllArgs allArgs, CommandLineWriter clw) throws Exception {
       System.gc();
-      if ("rf".equals(allArgs.getFirstArgOrDefault(null))) {
-        System.runFinalization();
-      }
     }
   }
   
@@ -661,15 +640,10 @@ public class XynaFactoryCLIConnection extends XynaRunnable {
     return instance.getGroups();
   }
 
-  /**
-   * @param aXynaCommandClass
-   * @return 
-   * @throws IllegalAccessException 
-   * @throws InstantiationException 
-   */
+
   @SuppressWarnings("unchecked")
-  public static Collection<Option> getOptions(Class<? extends AXynaCommand> aXynaCommandClass) throws InstantiationException, IllegalAccessException {
-    AXynaCommand instance = aXynaCommandClass.newInstance();
+  public static Collection<Option> getOptions(Class<? extends AXynaCommand> aXynaCommandClass) throws ReflectiveOperationException {
+    AXynaCommand instance = aXynaCommandClass.getConstructor().newInstance();
     Options options = instance.getAllOptions();
     return options.getOptions();
   }

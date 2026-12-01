@@ -470,7 +470,6 @@ public class FileManagement extends FunctionGroup {
       
       protected void finalize() throws Throwable {
         close();
-        super.finalize();
       }
       
       public int available() throws IOException {
@@ -514,7 +513,6 @@ public class FileManagement extends FunctionGroup {
 
       protected void finalize() throws Throwable {
         close();
-        super.finalize();
       }
       
       public void close() throws IOException {

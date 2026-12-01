@@ -21,8 +21,8 @@ package com.gip.xyna;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
+import java.lang.reflect.InaccessibleObjectException;
 import java.lang.reflect.Modifier;
-import java.security.AccessControlException;
 import java.util.IdentityHashMap;
 
 
@@ -109,7 +109,7 @@ public class ReflectiveObjectVisitor {
           }
 
           c = c.getSuperclass();
-        } catch (AccessControlException ace) {
+        } catch (SecurityException | InaccessibleObjectException ace) {
           // can happen if tracing the object hierarchy leads into sun-packages
           break;
         }
