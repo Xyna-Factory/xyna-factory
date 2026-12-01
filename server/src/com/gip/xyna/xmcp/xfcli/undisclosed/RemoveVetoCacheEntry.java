@@ -36,16 +36,16 @@ public class RemoveVetoCacheEntry implements CommandExecution {
   public void execute(AllArgs allArgs, CommandLineWriter clw) throws Exception {
     
     VetoManagement vm = XynaFactory.getInstance().getProcessing().getXynaScheduler().getVetoManagement();
-    if( vm.getAlgorithmType() != VetoManagementAlgorithmType.SeparateThread ) {
+    boolean legacy = vm.getAlgorithmType() == VetoManagementAlgorithmType.separateThread_legacy;
+    if( !legacy && vm.getAlgorithmType() != VetoManagementAlgorithmType.SeparateThread ) {
       clw.writeLineToCommandLine( "Algorithm "+vm.getAlgorithmType()+" does not use VetoCache.");
       return;
     }
     
-    VM_SeparateThread vmAlgorithm = (VM_SeparateThread)vm.getVMAlgorithm(); 
-    
-    
-    VetoCache vc = vmAlgorithm.getVetoCache();
-    int size = vc.size();
+    VetoCache vc = legacy ? null : ((VM_SeparateThread) vm.getVMAlgorithm()).getVetoCache();
+    com.gip.xyna.xprc.xsched.vetos.legacy.cache.VetoCache legacyCache = legacy
+        ? ((com.gip.xyna.xprc.xsched.vetos.legacy.VM_SeparateThread) vm.getVMAlgorithm()).getVetoCache() : null;
+    int size = legacy ? legacyCache.size() : vc.size();
     if( size == 0 ) {
       clw.writeLineToCommandLine( "No entries in vetoCache" );
       return;
@@ -68,7 +68,10 @@ public class RemoveVetoCacheEntry implements CommandExecution {
     
     int removed = 0;
     for( String vetoName : vetos ) {
-      VetoCacheEntry veto = vc.get(vetoName);
+      VetoCacheEntry currentEntry = legacy ? null : vc.get(vetoName);
+      com.gip.xyna.xprc.xsched.vetos.legacy.cache.VetoCacheEntry legacyEntry =
+          legacy ? legacyCache.get(vetoName) : null;
+      Object veto = legacy ? legacyEntry : currentEntry;
       if( veto == null ) {
         clw.writeLineToCommandLine( "Veto "+vetoName +" does not exist");
       } else {
@@ -76,12 +79,20 @@ public class RemoveVetoCacheEntry implements CommandExecution {
         StringBuilder sb = new StringBuilder();
         sb.append("Veto ").append(veto);
         try {
-          if( force ) {
-            vc.remove(veto, veto.getState());
+          if (legacy) {
+            if (force) {
+              legacyCache.remove(legacyEntry, legacyEntry.getState());
+            } else {
+              legacyCache.removePassiveVeto(legacyEntry);
+            }
           } else {
-            vc.removePassiveVeto(veto);
+            if (force) {
+              vc.remove(currentEntry, currentEntry.getState());
+            } else {
+              vc.removePassiveVeto(currentEntry);
+            }
           }
-          veto = vc.get(vetoName);
+          veto = legacy ? legacyCache.get(vetoName) : vc.get(vetoName);
           success = veto == null;
         } finally {
           if( success ) {
