@@ -41,7 +41,7 @@ public final class ListtokenclientsImpl extends XynaCommandImplementation<Listto
 
     StringBuilder output = new StringBuilder();
     for (TokenClientDefinition client : clients) {
-      output.append("Client ID: ").append(TokenManagementCliSupport.oneLine(client.getClientId())).append('\n')
+      output.append("Client ID: \"").append(TokenManagementCliSupport.oneLine(client.getClientId())).append("\"").append('\n')
           .append("Name: ").append(TokenManagementCliSupport.oneLine(client.getDisplayName())).append('\n')
           .append("Description: ").append(TokenManagementCliSupport.oneLine(client.getDescription())).append('\n')
           .append("Permission entries:\n");

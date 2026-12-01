@@ -17,35 +17,8 @@
  */
 package xfmg.tokenmanagement.service;
 
-import xfmg.tokenmanagement.service.TokenManagementException.Code;
-
-public final class TokenIssuerContext {
-
-  public enum Type {
-    CLI,
-    USER,
-    COMPONENT
-  }
-
-  private final String name;
-  private final Type type;
-
-  /**
-   * Create from trusted server-side invocation context only, never from workflow input fields.
-   */
-  public TokenIssuerContext(String name, Type type) {
-    if (name == null || name.trim().isEmpty() || name.length() > 255 || type == null) {
-      throw new TokenManagementException(Code.INVALID_ARGUMENT, "Trusted issuer context is invalid.");
-    }
-    this.name = name;
-    this.type = type;
-  }
-
-  public String getName() {
-    return name;
-  }
-
-  public String getType() {
-    return type.name();
-  }
+public enum TokenIssuerContext {
+  CLI,
+  USER,
+  COMPONENT
 }

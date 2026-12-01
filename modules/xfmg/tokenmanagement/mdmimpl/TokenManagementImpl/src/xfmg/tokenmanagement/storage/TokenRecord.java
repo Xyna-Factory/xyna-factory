@@ -18,10 +18,10 @@
 package xfmg.tokenmanagement.storage;
 
 public record TokenRecord(String tokenId, String tokenHash, String clientId, long expiresAtMillis, String detailsJson,
-    String issuerName, String issuerType, long issuedAtMillis, boolean active) {
+    String ownerName, String purpose, String issuerType, long issuedAtMillis, boolean active) {
 
   public TokenRecord withActive(boolean newActive) {
-    return new TokenRecord(tokenId, tokenHash, clientId, expiresAtMillis, detailsJson, issuerName, issuerType,
+    return new TokenRecord(tokenId, tokenHash, clientId, expiresAtMillis, detailsJson, ownerName, purpose, issuerType,
         issuedAtMillis, newActive);
   }
 

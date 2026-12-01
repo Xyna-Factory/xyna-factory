@@ -10,8 +10,6 @@ import com.gip.xyna.xprc.XynaOrderServerExtension;
 import com.gip.xyna.xdev.xfractmod.xmdm.XynaObject.BehaviorAfterOnUnDeploymentTimeout;
 import com.gip.xyna.xdev.xfractmod.xmdm.XynaObject.ExtendedDeploymentTask;
 
-import com.gip.xyna.xfmg.xods.configuration.XynaPropertyUtils.XynaPropertyString;
-import com.gip.xyna.xfmg.xods.configuration.DocumentationLanguage;
 
 import xfmg.tokenmanagement.exceptions.TokenManagementError;
 import xfmg.tokenmanagement.IssuedToken;
@@ -29,11 +27,6 @@ import xfmg.tokenmanagement.service.TokenManagementException.Code;
 
 public class TokenManagementServiceServiceOperationImpl
     implements ExtendedDeploymentTask, TokenManagementServiceServiceOperation {
-
-  private static final XynaPropertyString CLI_ISSUER_NAME = new XynaPropertyString(
-      "xfmg.tokenmanagement.issuer.cli.name", "xyna-installation")
-          .setDefaultDocumentation(DocumentationLanguage.EN,
-              "Recorded issuer name for trusted token creation requests without an individual session.");
 
   @Override
   public void onDeployment() throws XynaException {
@@ -69,11 +62,11 @@ public class TokenManagementServiceServiceOperationImpl
 
   @Override
   public IssuedToken createToken(XynaOrderServerExtension correlatedXynaOrder, Text clientId, Text detailsJson,
-      Text expiresAtUtc) throws TokenManagementError {
+      Text expiresAtUtc, Text ownerName, Text purpose) throws TokenManagementError {
     return translate(() -> {
       xfmg.tokenmanagement.service.IssuedToken token = TokenManagementServiceRuntime.getService()
           .createToken(textValue(clientId), textValue(detailsJson), textValue(expiresAtUtc),
-              getIssuerContext(correlatedXynaOrder));
+              textValue(ownerName), textValue(purpose), getIssuerContext(correlatedXynaOrder));
       return new IssuedToken(token.tokenId(), token.rawToken(), token.expiresAtUtc());
     });
   }
@@ -84,7 +77,7 @@ public class TokenManagementServiceServiceOperationImpl
       xfmg.tokenmanagement.service.TokenInfo info =
           TokenManagementServiceRuntime.getService().getTokenInfo(textValue(tokenId));
       return new TokenInfo(info.tokenId(), info.clientId(), info.expiresAtUtc(), info.issuedAtUtc(),
-          info.issuerName(), info.issuerType(), info.active());
+          info.ownerName(), info.purpose(), info.issuerType(), info.active());
     });
   }
 
@@ -158,13 +151,9 @@ public class TokenManagementServiceServiceOperationImpl
       if (userName == null || userName.trim().isEmpty()) {
         throw new TokenManagementException(Code.UNAUTHORIZED_CALLER, "Trusted caller identity could not be resolved.");
       }
-      return new TokenIssuerContext(userName, TokenIssuerContext.Type.USER);
+      return TokenIssuerContext.USER;
     }
-    return new TokenIssuerContext(CLI_ISSUER_NAME.get(), TokenIssuerContext.Type.CLI);
-  }
-
-  public static TokenIssuerContext createCliIssuerContext() {
-    return new TokenIssuerContext(CLI_ISSUER_NAME.get(), TokenIssuerContext.Type.CLI);
+    return TokenIssuerContext.CLI;
   }
 
   private <T> T translate(Operation<T> operation) throws TokenManagementError {

@@ -17,6 +17,7 @@
  */
 package com.gip.xyna.xact.filter;
 
+import com.fasterxml.jackson.databind.JsonNode;
 
 
 import com.gip.xyna.xact.filter.methods.McpInitialize;
@@ -52,6 +53,7 @@ import xact.templates.Document;
 import xfmg.tokenmanagement.TokenClientDefinition;
 import xfmg.tokenmanagement.TokenClientRegistrationResult;
 import xfmg.tokenmanagement.TokenManagementService;
+import xfmg.tokenmanagement.TokenResolution;
 import xfmg.xfctrl.datamodel.json.JSONObject;
 import xfmg.xfctrl.datamodel.json.JSONValue;
 
@@ -63,9 +65,11 @@ import com.gip.xyna.utils.misc.StringParameter;
 import com.gip.xyna.utils.misc.StringParameter.StringParameterParsingException;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -102,7 +106,6 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   private static final Map<String, McpLegacySession> legacySessions = new ConcurrentHashMap<>();
   private static final Map<Integer, McpPrimitivesData> infoPerTrigger = new ConcurrentHashMap<>();
   private static final Map<String, String> registeredDefinitionsByClientId = new ConcurrentHashMap<>();
-  private volatile boolean tokenRequired;
   private boolean instanceRevisionSet;
   private EventListener<?, ?> pendingDeployment;
   private McpServerConfigurationParameter deployedConfiguration;
@@ -143,7 +146,6 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   @Override
   public FilterResponse createXynaOrder(HTTPTriggerConnection tc, FilterConfigurationParameter baseConfig) throws XynaException {
     McpServerConfigurationParameter config = (McpServerConfigurationParameter) baseConfig;
-    applyTokenConfiguration(config);
     try {
       tc.readHeader();
       tc.readPayload();
@@ -160,49 +162,101 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
       return FilterResponse.notResponsible();
     }
 
-    try {
+    String authorization = tc.getHeader().getProperty(HTTPTriggerConnection.PROP_KEY_AUTHORIZATION);
+    McpTokenAuthentication.Result auth = McpTokenAuthentication.authenticate(config.isTokenRequired(), authorization, bearer -> {
       ensureTokenClientRegistration(config, tc.getTrigger().hashCode(), getRevision(), false);
-    } catch (XynaException e) {
-      registeredDefinitionsByClientId.remove(config.getTokenClientId());
-      if (tokenRequired) {
-        throw e;
+      return TokenManagementService.resolveToken(new Text(config.getTokenClientId()), new Text(bearer));
+    });
+    if (auth.status() == McpTokenAuthentication.Status.UNAUTHORIZED) {
+      return rejectCredentials(tc);
+    }
+    if (auth.status() == McpTokenAuthentication.Status.UNAVAILABLE) {
+      return rejectUnavailable(tc);
+    }
+    if (auth.status() == McpTokenAuthentication.Status.ANONYMOUS) {
+      try {
+        ensureTokenClientRegistration(config, tc.getTrigger().hashCode(), getRevision(), false);
+      } catch (XynaException e) {
+        logger.warn("MCP token client registration unavailable; continuing in legacy tokenless mode", e);
       }
-      logger.warn("MCP token client registration unavailable; only legacy tokenless requests can proceed", e);
     }
 
+    TokenResolution token = auth.token();
     String payload = tc.getPayload();
-    if (logger.isTraceEnabled()) {
-      logger.trace(String.format("This MCP Filter is responsible for %s. Payload: %s", url, payload));
+    String tokenId = token == null ? null : token.getTokenId();
+    String sessionId = tc.getHeader().getProperty(McpMethodHandler.SESSIONID_HEADER.toLowerCase(Locale.ROOT));
+    McpLegacySession session = sessionId == null ? null : legacySessions.get(sessionId);
+    if (session != null && !session.isOwnedBy(tokenId)) {
+      return rejectPolicy(tc, "session ownership mismatch");
     }
 
-    if (tc.getMethodEnum() == Method.DELETE) {
-      deleteSession(tc);
+    boolean transportAction = tc.getMethodEnum() == Method.DELETE || tc.getMethodEnum() == Method.GET;
+    JsonNode request = null;
+    if (!transportAction || (token != null && payload != null && !payload.isBlank())) {
+      try {
+        request = McpRequestPolicy.parseRequest(payload);
+      } catch (IOException e) {
+        ErrorMessages.sendBadRequestResponse(tc, null, ErrorMessages.ErrorCodes.JSON_RPC_PARSE_ERROR, "Invalid Json");
+        return FilterResponse.responsibleWithoutXynaorder();
+      }
+    }
+    if (!transportAction && (!request.path("method").isTextual() || request.get("method").textValue().isBlank())) {
+      ErrorMessages.sendBadRequestResponse(tc, null, ErrorMessages.ErrorCodes.JSON_RPC_INVALID_REQUEST, "Invalid method");
       return FilterResponse.responsibleWithoutXynaorder();
     }
-
-    if (tc.getMethodEnum() == Method.GET) {
-      sendNoAsync(tc);
+    if (token != null) {
+      try {
+        McpRequestPolicy policy = McpRequestPolicy.parse(token.getDetailsJson());
+        if (request != null && !policy.allows(request)) {
+          return rejectPolicy(tc, "no matching rule");
+        }
+      } catch (IOException e) {
+        return rejectPolicy(tc, "invalid or unsupported policy");
+      }
+    }
+    if (transportAction) {
+      if (tc.getMethodEnum() == Method.DELETE) {
+        deleteSession(tc, sessionId, session);
+      } else {
+        sendNoAsync(tc);
+      }
       return FilterResponse.responsibleWithoutXynaorder();
     }
 
     JSONObject obj;
     try {
-      obj = JSONObject.fromJson(new Document.Builder().text(payload).instance());
+      obj = JSONObject.fromJson(new Document.Builder().text(token == null ? payload : request.toString()).instance());
     } catch (Exception e) {
       ErrorMessages.sendBadRequestResponse(tc, null, ErrorMessages.ErrorCodes.JSON_RPC_PARSE_ERROR, "Invalid Json");
       return FilterResponse.responsibleWithoutXynaorder();
     }
 
     try {
-      processRequest(tc, obj);
+      processRequest(tc, obj, sessionId == null ? null : Optional.ofNullable(session), tokenId);
     } catch (Exception e) {
       ErrorMessages.sendInternalError(tc, obj.getMember("id"), "processing request");
-      if (logger.isWarnEnabled()) {
-        JSONValue method = obj.getMember("method");
-        String methodString = method == null ? null : method.getStringOrNumberValue();
-        logger.warn("Uncaught exception processing method '" + methodString + "' - payload: " + obj.toJson().getText(), e);
-      }
+      logger.warn("Uncaught exception processing MCP request", e);
     }
+    return FilterResponse.responsibleWithoutXynaorder();
+  }
+
+  private FilterResponse rejectCredentials(HTTPTriggerConnection tc) {
+    logger.debug("MCP authentication failed: missing or invalid credentials");
+    Properties headers = new Properties();
+    headers.setProperty("WWW-Authenticate", "Bearer");
+    send(tc, HTTPTriggerConnection.HTTP_UNAUTHORIZED, McpMethodHandler.MIME_JSON, headers, "");
+    return FilterResponse.responsibleWithoutXynaorder();
+  }
+
+  private FilterResponse rejectPolicy(HTTPTriggerConnection tc, String reason) {
+    logger.debug("MCP authorization denied: " + reason);
+    send(tc, HTTPTriggerConnection.HTTP_FORBIDDEN, McpMethodHandler.MIME_JSON, new Properties(), "");
+    return FilterResponse.responsibleWithoutXynaorder();
+  }
+
+  private FilterResponse rejectUnavailable(HTTPTriggerConnection tc) {
+    logger.warn("MCP authentication unavailable: TokenManagement did not resolve the token");
+    send(tc, "503 Service Unavailable", McpMethodHandler.MIME_JSON, new Properties(), "");
     return FilterResponse.responsibleWithoutXynaorder();
   }
 
@@ -214,14 +268,8 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   }
 
 
-  private void deleteSession(HTTPTriggerConnection tc) {
-    String sessionId = tc.getHeader().getProperty(McpMethodHandler.SESSIONID_HEADER.toLowerCase(), null);
-
-    if (sessionId == null) {
-      ErrorMessages.sendUnknownSessionIdResponse(tc);
-    }
-
-    if (legacySessions.remove(sessionId) != null) {
+  private void deleteSession(HTTPTriggerConnection tc, String sessionId, McpLegacySession session) {
+    if (session != null && legacySessions.remove(sessionId, session)) {
       try {
         tc.sendResponse("");
       } catch (SocketNotAvailableException e) {
@@ -235,14 +283,13 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   }
 
 
-  private void processRequest(HTTPTriggerConnection tc, JSONObject obj) {
-    String method = obj.getMember("method").getStringOrNumberValue();
-    Optional<McpLegacySession> sessionOpt = getSessionFromConnection(tc);;
-    McpLegacySession session = sessionOpt == null ? null : sessionOpt.isEmpty() ? null : sessionOpt.get();
+  private void processRequest(HTTPTriggerConnection tc, JSONObject obj, Optional<McpLegacySession> sessionOpt, String tokenId) {
     Era era = Era.determineEra(obj);
     if (!REQUEST_VALIDATION.validateRequest(tc, obj, sessionOpt, era)) {
       return;
     }
+    String method = obj.getMember("method").getStringOrNumberValue();
+    McpLegacySession session = sessionOpt == null ? null : sessionOpt.orElse(null);
 
     infoPerTrigger.computeIfAbsent(tc.getTrigger().hashCode(), (x) -> new McpPrimitivesData(getRevision()));
     McpPrimitivesData primitivesData = infoPerTrigger.get(tc.getTrigger().hashCode());
@@ -251,7 +298,7 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
       logger.debug(String.format("processing [%s] request %s", era, method));
     }
 
-    McpRequestData data = new McpRequestData(tc, obj, legacySessions, session, primitivesData, era);
+    McpRequestData data = new McpRequestData(tc, obj, legacySessions, session, primitivesData, era, tokenId);
     switch (method) {
       case "initialize" :
         METHOD_INITIALIZE.process(data);
@@ -273,6 +320,7 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
         break;
       case "resources/read" :
         METHOD_RESOURCES_READ.process(data);
+        break;
       case "prompts/list" :
         METHOD_PROMPTS_LIST.process(data);
         break;
@@ -281,28 +329,11 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
         break;
       case "server/discover" :
         MRTHOD_SERVER_DISCOVER.process(data);
+        break;
       default :
         ErrorMessages.sendMethodNotFoundResponse(tc, obj.getMember("id"), method);
         break;
     }
-  }
-
-
-  private Optional<McpLegacySession> getSessionFromConnection(HTTPTriggerConnection tc) {
-    String sessionId = tc.getHeader().getProperty(McpMethodHandler.SESSIONID_HEADER.toLowerCase());
-    if (sessionId == null) {
-      return null;
-    }
-    return Optional.ofNullable(legacySessions.get(sessionId));
-  }
-
-
-  private void applyTokenConfiguration(McpServerConfigurationParameter config) {
-    if (config == null) {
-      tokenRequired = false;
-      return;
-    }
-    tokenRequired = config.isTokenRequired();
   }
 
 
@@ -533,6 +564,9 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
   public static JSONValue getNestedValue(JSONObject obj, String... path) {
     JSONValue result = null;
     for (String p : path) {
+      if (obj == null) {
+        return null;
+      }
       result = obj.getMember(p);
       if (result == null) {
         return null;

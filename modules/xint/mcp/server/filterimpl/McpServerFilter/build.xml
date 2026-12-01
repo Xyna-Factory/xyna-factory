@@ -40,4 +40,23 @@
 
     <import file="${root.dir}/installation/build/buildFilter.xml" />
 
+    <target name="test" depends="build" description="Run MCP filter unit tests">
+        <mkdir dir="${basedir}/classes/test" />
+        <path id="test.classpath">
+            <pathelement location="${basedir}/classes" />
+            <fileset dir="${base.lib.dir}" includes="**/*.jar" />
+        </path>
+        <javaCompile srcdir="${basedir}/test" destdir="${basedir}/classes/test">
+            <classpath refid="test.classpath" />
+        </javaCompile>
+        <java classname="org.junit.runner.JUnitCore" fork="true" failonerror="true">
+            <classpath>
+                <path refid="test.classpath" />
+                <pathelement location="${basedir}/classes/test" />
+            </classpath>
+            <arg value="com.gip.xyna.xact.filter.McpRequestPolicyTest" />
+            <arg value="com.gip.xyna.xact.filter.McpTokenAuthenticationTest" />
+        </java>
+    </target>
+
 </project>

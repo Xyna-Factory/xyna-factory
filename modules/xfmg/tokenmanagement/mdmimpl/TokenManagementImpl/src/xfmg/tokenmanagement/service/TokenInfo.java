@@ -17,8 +17,8 @@
  */
 package xfmg.tokenmanagement.service;
 
-public record TokenInfo(String tokenId, String clientId, String expiresAtUtc, String issuedAtUtc, String issuerName,
-    String issuerType, boolean active) {
+public record TokenInfo(String tokenId, String clientId, String expiresAtUtc, String issuedAtUtc, String ownerName,
+    String purpose, String issuerType, boolean active) {
 
   @Override
   public String toString() {

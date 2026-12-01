@@ -12,7 +12,10 @@
   <Data Label="Issued At UTC" VariableName="issuedAtUtc">
     <Meta><Type>String</Type></Meta>
   </Data>
-  <Data Label="Issuer Name" VariableName="issuerName">
+  <Data Label="Owner Name" VariableName="ownerName">
+    <Meta><Type>String</Type></Meta>
+  </Data>
+  <Data Label="Purpose" VariableName="purpose">
     <Meta><Type>String</Type></Meta>
   </Data>
   <Data Label="Issuer Type" VariableName="issuerType">

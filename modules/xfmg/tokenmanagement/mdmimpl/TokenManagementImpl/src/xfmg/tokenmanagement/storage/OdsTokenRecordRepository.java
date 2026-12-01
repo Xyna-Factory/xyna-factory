@@ -38,7 +38,8 @@ public final class OdsTokenRecordRepository implements TokenRecordRepository {
       TokenRecordStorable.COL_CLIENT_ID + ", " +
       TokenRecordStorable.COL_EXPIRES_AT_MILLIS + ", " +
       TokenRecordStorable.COL_DETAILS_JSON + ", " +
-      TokenRecordStorable.COL_ISSUER_NAME + ", " +
+      TokenRecordStorable.COL_OWNER_NAME + ", " +
+      TokenRecordStorable.COL_PURPOSE + ", " +
       TokenRecordStorable.COL_ISSUER_TYPE + ", " +
       TokenRecordStorable.COL_ISSUED_AT_MILLIS + ", " +
       TokenRecordStorable.COL_ACTIVE +
@@ -111,7 +112,7 @@ public final class OdsTokenRecordRepository implements TokenRecordRepository {
   private <T> T execute(WarehouseRetryExecutableNoException<T> operation) {
     try {
       return WarehouseRetryExecutor.buildMinorExecutor()
-          .connection(ODSConnectionType.DEFAULT)
+          .connection(ODSConnectionType.HISTORY)
           .storable(TokenRecordStorable.class)
           .execute(operation);
     } catch (PersistenceLayerException e) {

@@ -84,6 +84,13 @@ public final class TokenPermissionPolicyBuilder {
         addRule(rules, allAccessCondition);
       } else if (entry.startsWith("operation:")) {
         addRule(rules, operationCondition(hints, entry.substring("operation:".length())));
+      } else if (entry.startsWith("preset:")) {
+        String name = entry.substring("preset:".length());
+        JsonNode condition = getPresets(hints).get(name);
+        if (name.isBlank() || condition == null) {
+          throw invalid("Unknown permission preset '" + name + "'. Use listtokenclients to see available presets.");
+        }
+        addRule(rules, condition);
       } else if (entry.startsWith("rule:")) {
         if (!hints.path("advancedRules").asBoolean(false)) {
           throw invalid("This client does not enable detailed rule entries.");
@@ -92,7 +99,7 @@ public final class TokenPermissionPolicyBuilder {
         addRule(rules, condition);
       } else {
         throw invalid("Unknown permission entry '" + entry
-            + "'. Use all, operation:<value>, or rule:<condition>.");
+            + "'. Use all, operation:<value>, preset:<name>, or rule:<condition>.");
       }
     }
 
@@ -142,6 +149,16 @@ public final class TokenPermissionPolicyBuilder {
     if (hints.has("allAccessCondition")) {
       descriptions.add("all");
     }
+    JsonNode presets = getPresets(hints);
+    var entries = presets.fields();
+    while (entries.hasNext()) {
+      var preset = entries.next();
+      if (preset.getKey().isBlank()) {
+        throw invalid("Permission preset names must not be blank.");
+      }
+      validateCondition(preset.getValue(), new ConditionCount(), 0);
+      descriptions.add("preset:" + preset.getKey());
+    }
     JsonNode operationLevel = hints.path("operationLevel");
     if (operationLevel.isObject()) {
       validateOperationHints(operationLevel);
@@ -158,6 +175,14 @@ public final class TokenPermissionPolicyBuilder {
       descriptions.add("No permission entries are published; use -detailsJson if appropriate.");
     }
     return descriptions;
+  }
+
+  private JsonNode getPresets(JsonNode hints) {
+    JsonNode presets = hints.path("presets");
+    if (!presets.isMissingNode() && !presets.isObject()) {
+      throw invalid("The client's presets must be a JSON object.");
+    }
+    return presets;
   }
 
   private JsonNode operationCondition(JsonNode hints, String rawValue) {
@@ -208,8 +233,7 @@ public final class TokenPermissionPolicyBuilder {
     String path = input.path("path").asText(null);
     String valueType = input.path("valueType").asText(null);
     JsonNode choices = input.path("enum");
-    if (!"eq".equals(input.path("op").asText()) || path == null || !choices.isArray()
-        || choices.size() == 0) {
+    if (!"eq".equals(input.path("op").asText()) || path == null || !choices.isArray()) {
       throw invalid("This client's operation-level permission hint is not supported by the CLI editor.");
     }
     validatePath(path);

@@ -19,6 +19,7 @@ package xfmg.tokenmanagement.cli.impl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -51,6 +52,26 @@ public class TokenPermissionPolicyBuilderTest {
     JsonNode conditions = operationPolicy.path("rules").get(0).path("when").path("all");
     assertEquals("tools/call", conditions.get(0).path("value").asText());
     assertEquals("execute", conditions.get(1).path("value").asText());
+  }
+
+  @Test
+  public void listsAndCombinesClientDefinedPresets() throws Exception {
+    String hints = HINTS.replace("\"advancedRules\":true", """
+        "presets":{"status":{"path":"/action","op":"eq","value":"status"}},"advancedRules":true
+        """);
+    TokenClientDefinition client = new TokenClientDefinition("client-a", "Client A", "Test client", SCHEMA, hints);
+    JsonNode policy = objectMapper.readTree(builder.build(client, new String[] {"preset:status", "operation:execute"}));
+    assertEquals(2, policy.path("rules").size());
+    assertEquals(objectMapper.readTree("""
+        {"path":"/action","op":"eq","value":"status"}
+        """), policy.at("/rules/0/when"));
+    TokenClientDefinition noTools = new TokenClientDefinition("client-a", "Client A", "Test client", SCHEMA,
+        hints.replace("[\"list\",\"execute\"]", "[]"));
+    assertTrue(builder.describeAvailableEntries(noTools).contains("preset:status"));
+    assertThrows(IllegalArgumentException.class, () -> builder.build(client, new String[] {"preset:unknown"}));
+    TokenClientDefinition malformed = new TokenClientDefinition("client-a", "Client A", "Test client", SCHEMA,
+        hints.replace("\"op\":\"eq\",\"value\":\"status\"", "\"op\":\"unknown\",\"value\":\"status\""));
+    assertThrows(IllegalArgumentException.class, () -> builder.build(malformed, new String[] {"preset:status"}));
   }
 
   @Test

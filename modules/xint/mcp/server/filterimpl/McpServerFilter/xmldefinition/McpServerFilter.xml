@@ -4,6 +4,7 @@
 		<Datatype>xfmg.tokenmanagement.TokenClientDefinition</Datatype>
 		<Datatype>xfmg.tokenmanagement.TokenClientRegistrationResult</Datatype>
 		<Datatype>xfmg.tokenmanagement.TokenManagementService</Datatype>
+		<Datatype>xfmg.tokenmanagement.TokenResolution</Datatype>
 		<ExceptionType>xfmg.tokenmanagement.exceptions.TokenManagementError</ExceptionType>
 	</AdditionalDependencies>
 </Filter>

@@ -24,9 +24,9 @@ import com.gip.xyna.xmcp.xfcli.XynaCommandImplementation;
 
 import xfmg.tokenmanagement.TokenManagementServiceRuntime;
 import xfmg.tokenmanagement.cli.generated.Createtoken;
-import xfmg.tokenmanagement.impl.TokenManagementServiceServiceOperationImpl;
 import xfmg.tokenmanagement.service.IssuedToken;
 import xfmg.tokenmanagement.service.TokenClientDefinition;
+import xfmg.tokenmanagement.service.TokenIssuerContext;
 
 public final class CreatetokenImpl extends XynaCommandImplementation<Createtoken> {
 
@@ -50,7 +50,7 @@ public final class CreatetokenImpl extends XynaCommandImplementation<Createtoken
     }
 
     IssuedToken token = TokenManagementServiceRuntime.getService().createToken(payload.getClientid(), detailsJson,
-        payload.getExpiresAtUtc(), TokenManagementServiceServiceOperationImpl.createCliIssuerContext());
+        payload.getExpiresAtUtc(), payload.getOwnerName(), payload.getPurpose(), TokenIssuerContext.CLI);
     TokenManagementCliSupport.write(statusOutputStream,
         "Token created.\nToken ID: " + token.tokenId() + "\nExpires at UTC: " + token.expiresAtUtc()
             + "\nRaw token (shown once): " + token.rawToken() + "\n");

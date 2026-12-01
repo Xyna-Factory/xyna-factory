@@ -39,7 +39,8 @@ public class TokenRecordStorable extends Storable<TokenRecordStorable> {
   public static final String COL_CLIENT_ID = "clientId";
   public static final String COL_EXPIRES_AT_MILLIS = "expiresAtMillis";
   public static final String COL_DETAILS_JSON = "detailsJson";
-  public static final String COL_ISSUER_NAME = "issuerName";
+  public static final String COL_OWNER_NAME = "ownerName";
+  public static final String COL_PURPOSE = "purpose";
   public static final String COL_ISSUER_TYPE = "issuerType";
   public static final String COL_ISSUED_AT_MILLIS = "issuedAtMillis";
   public static final String COL_ACTIVE = "active";
@@ -53,7 +54,8 @@ public class TokenRecordStorable extends Storable<TokenRecordStorable> {
       result.clientId = rs.getString(COL_CLIENT_ID);
       result.expiresAtMillis = rs.getLong(COL_EXPIRES_AT_MILLIS);
       result.detailsJson = (String) result.readBlobbedJavaObjectFromResultSet(rs, COL_DETAILS_JSON);
-      result.issuerName = rs.getString(COL_ISSUER_NAME);
+      result.ownerName = rs.getString(COL_OWNER_NAME);
+      result.purpose = rs.getString(COL_PURPOSE);
       result.issuerType = rs.getString(COL_ISSUER_TYPE);
       result.issuedAtMillis = rs.getLong(COL_ISSUED_AT_MILLIS);
       result.active = rs.getBoolean(COL_ACTIVE);
@@ -76,8 +78,11 @@ public class TokenRecordStorable extends Storable<TokenRecordStorable> {
   @Column(name = COL_DETAILS_JSON, type = ColumnType.BLOBBED_JAVAOBJECT)
   private String detailsJson;
 
-  @Column(name = COL_ISSUER_NAME, size = 255)
-  private String issuerName;
+  @Column(name = COL_OWNER_NAME, size = 255)
+  private String ownerName;
+
+  @Column(name = COL_PURPOSE, size = 255)
+  private String purpose;
 
   @Column(name = COL_ISSUER_TYPE, size = 32)
   private String issuerType;
@@ -87,6 +92,46 @@ public class TokenRecordStorable extends Storable<TokenRecordStorable> {
 
   @Column(name = COL_ACTIVE)
   private boolean active;
+
+  public String getTokenId() {
+    return tokenId;
+  }
+
+  public String getTokenHash() {
+    return tokenHash;
+  }
+
+  public String getClientId() {
+    return clientId;
+  }
+
+  public long getExpiresAtMillis() {
+    return expiresAtMillis;
+  }
+
+  public String getDetailsJson() {
+    return detailsJson;
+  }
+
+  public String getOwnerName() {
+    return ownerName;
+  }
+
+  public String getPurpose() {
+    return purpose;
+  }
+
+  public String getIssuerType() {
+    return issuerType;
+  }
+
+  public long getIssuedAtMillis() {
+    return issuedAtMillis;
+  }
+
+  public boolean isActive() {
+    return active;
+  }
 
   @Override
   public ResultSetReader<? extends TokenRecordStorable> getReader() {
@@ -106,7 +151,8 @@ public class TokenRecordStorable extends Storable<TokenRecordStorable> {
     clientId = source.clientId;
     expiresAtMillis = source.expiresAtMillis;
     detailsJson = source.detailsJson;
-    issuerName = source.issuerName;
+    ownerName = source.ownerName;
+    purpose = source.purpose;
     issuerType = source.issuerType;
     issuedAtMillis = source.issuedAtMillis;
     active = source.active;
@@ -119,7 +165,8 @@ public class TokenRecordStorable extends Storable<TokenRecordStorable> {
     storable.clientId = record.clientId();
     storable.expiresAtMillis = record.expiresAtMillis();
     storable.detailsJson = record.detailsJson();
-    storable.issuerName = record.issuerName();
+    storable.ownerName = record.ownerName();
+    storable.purpose = record.purpose();
     storable.issuerType = record.issuerType();
     storable.issuedAtMillis = record.issuedAtMillis();
     storable.active = record.active();
@@ -127,7 +174,7 @@ public class TokenRecordStorable extends Storable<TokenRecordStorable> {
   }
 
   public TokenRecord toRecord() {
-    return new TokenRecord(tokenId, tokenHash, clientId, expiresAtMillis, detailsJson, issuerName, issuerType,
+    return new TokenRecord(tokenId, tokenHash, clientId, expiresAtMillis, detailsJson, ownerName, purpose, issuerType,
         issuedAtMillis, active);
   }
 }

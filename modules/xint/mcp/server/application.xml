@@ -37,7 +37,7 @@
   <Filters>
     <Filter implicitDependency="false">
       <Name>McpServerFilter</Name>
-      <JarFiles>McpServerFilter/McpServerFilter.jar:</JarFiles>
+      <JarFiles>McpServerFilter/McpServerFilter.jar:McpServerFilter/jackson-databind-2.22.4.jar:McpServerFilter/jackson-core-2.22.4.jar:McpServerFilter/jackson-annotations-2.22.jar:</JarFiles>
       <FqFilterClassname>com.gip.xyna.xact.filter.McpServerFilter</FqFilterClassname>
       <TriggerName>Http</TriggerName>
       <SharedLibs/>

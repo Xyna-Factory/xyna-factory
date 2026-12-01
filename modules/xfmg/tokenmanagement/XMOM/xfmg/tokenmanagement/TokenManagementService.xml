@@ -24,12 +24,14 @@
         <Data Label="Client ID" ReferenceName="Text" ReferencePath="base" VariableName="clientId"/>
         <Data Label="Details JSON" ReferenceName="Text" ReferencePath="base" VariableName="detailsJson"/>
         <Data Label="Expires At UTC" ReferenceName="Text" ReferencePath="base" VariableName="expiresAtUtc"/>
+        <Data Label="Owner Name" ReferenceName="Text" ReferencePath="base" VariableName="ownerName"/>
+        <Data Label="Purpose" ReferenceName="Text" ReferencePath="base" VariableName="purpose"/>
       </Input>
       <Output>
         <Data Label="Issued Token" ReferenceName="IssuedToken" ReferencePath="xfmg.tokenmanagement" VariableName="issuedToken"/>
       </Output>
       <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
-      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.createToken(correlatedXynaOrder, clientId, detailsJson, expiresAtUtc);</CodeSnippet></SourceCode>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.createToken(correlatedXynaOrder, clientId, detailsJson, expiresAtUtc, ownerName, purpose);</CodeSnippet></SourceCode>
     </Operation>
     <Operation IsStatic="true" Label="Get Token Info" Name="getTokenInfo">
       <Input><Data Label="Token ID" ReferenceName="Text" ReferencePath="base" VariableName="tokenId"/></Input>

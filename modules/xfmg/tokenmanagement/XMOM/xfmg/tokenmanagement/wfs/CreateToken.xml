@@ -5,6 +5,8 @@
       <Data ID="49" Label="Client ID" ReferenceName="Text" ReferencePath="base" VariableName="text49"/>
       <Data ID="91" Label="Details JSON" ReferenceName="Text" ReferencePath="base" VariableName="text91"/>
       <Data ID="133" Label="Expires At UTC" ReferenceName="Text" ReferencePath="base" VariableName="text133"/>
+      <Data ID="176" Label="Owner Name" ReferenceName="Text" ReferencePath="base" VariableName="text176"/>
+      <Data ID="177" Label="Purpose" ReferenceName="Text" ReferencePath="base" VariableName="text177"/>
     </Input>
     <Output>
       <Data ID="175" Label="Issued Token" ReferenceName="IssuedToken" ReferencePath="xfmg.tokenmanagement" VariableName="issuedToken175"/>
@@ -21,6 +23,8 @@
       <Source RefID="49"/>
       <Source RefID="91"/>
       <Source RefID="133"/>
+      <Source RefID="176"/>
+      <Source RefID="177"/>
       <Target RefID="12"/>
       <Target RefID="14"/>
       <Invoke Operation="createToken" ServiceID="12">
@@ -35,6 +39,16 @@
           </Meta>
         </Source>
         <Source RefID="133">
+          <Meta>
+            <LinkType>UserConnected</LinkType>
+          </Meta>
+        </Source>
+        <Source RefID="176">
+          <Meta>
+            <LinkType>UserConnected</LinkType>
+          </Meta>
+        </Source>
+        <Source RefID="177">
           <Meta>
             <LinkType>UserConnected</LinkType>
           </Meta>

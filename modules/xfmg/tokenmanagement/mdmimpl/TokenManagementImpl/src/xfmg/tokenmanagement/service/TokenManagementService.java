@@ -34,6 +34,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
+
+import com.gip.xyna.XynaFactory;
+import com.gip.xyna.xnwh.persistence.PersistenceLayerException;
 
 import xfmg.tokenmanagement.service.TokenClientRegistrationResult.Status;
 import xfmg.tokenmanagement.service.TokenManagementException.Code;
@@ -52,22 +56,24 @@ public final class TokenManagementService {
   private final ClientJsonValidator jsonValidator;
   private final SecureRandom secureRandom;
   private final Clock clock;
+  private final Predicate<String> ownerExists;
   private final Object registryLock = new Object();
   private final Map<String, RegisteredClient> registeredClients = new HashMap<>();
 
   public TokenManagementService(TokenRecordRepository repository) {
-    this(repository, new ClientJsonValidator(), new SecureRandom(), Clock.systemUTC());
+    this(repository, new ClientJsonValidator(), new SecureRandom(), Clock.systemUTC(), TokenManagementService::xynaUserExists);
   }
 
   public TokenManagementService(TokenRecordRepository repository, ClientJsonValidator jsonValidator,
-      SecureRandom secureRandom, Clock clock) {
-    if (repository == null || jsonValidator == null || secureRandom == null || clock == null) {
+      SecureRandom secureRandom, Clock clock, Predicate<String> ownerExists) {
+    if (repository == null || jsonValidator == null || secureRandom == null || clock == null || ownerExists == null) {
       throw new IllegalArgumentException("TokenManagement dependencies must not be null.");
     }
     this.repository = repository;
     this.jsonValidator = jsonValidator;
     this.secureRandom = secureRandom;
     this.clock = clock;
+    this.ownerExists = ownerExists;
   }
 
   public TokenClientRegistrationResult registerOrUpdateClient(TokenClientDefinition definition) {
@@ -117,10 +123,16 @@ public final class TokenManagementService {
   }
 
   public IssuedToken createToken(String clientId, String detailsJson, String expiresAtUtc,
-      TokenIssuerContext issuerContext) {
+      String ownerName, String purpose, TokenIssuerContext issuerContext) {
     validateClientId(clientId);
     if (issuerContext == null) {
       throw new TokenManagementException(Code.INVALID_ARGUMENT, "Trusted issuer context is required.");
+    }
+    if (ownerName == null || ownerName.isBlank() || ownerName.length() > 255 || !ownerExists.test(ownerName)) {
+      throw new TokenManagementException(Code.INVALID_ARGUMENT, "ownerName must identify an existing Xyna user.");
+    }
+    if (purpose != null && purpose.length() > 255) {
+      throw new TokenManagementException(Code.INVALID_ARGUMENT, "purpose must be at most 255 characters.");
     }
     Instant expiresAt = parseExpiry(expiresAtUtc);
     Instant now = clock.instant();
@@ -141,7 +153,7 @@ public final class TokenManagementService {
       String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(entropy);
       String tokenId = UUID.randomUUID().toString();
       TokenRecord record = new TokenRecord(tokenId, sha256Hex(rawToken), clientId, expiresAt.toEpochMilli(),
-          detailsJson, issuerContext.getName(), issuerContext.getType(), now.toEpochMilli(), true);
+          detailsJson, ownerName, purpose == null ? "" : purpose, issuerContext.name(), now.toEpochMilli(), true);
       insert(record);
       return new IssuedToken(tokenId, rawToken, DateTimeFormatter.ISO_INSTANT.format(expiresAt));
     }
@@ -302,7 +314,16 @@ public final class TokenManagementService {
     return new TokenInfo(record.tokenId(), record.clientId(),
         DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(record.expiresAtMillis())),
         DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(record.issuedAtMillis())),
-        record.issuerName(), record.issuerType(), record.active());
+        record.ownerName(), record.purpose(), record.issuerType(), record.active());
+  }
+
+  private static boolean xynaUserExists(String ownerName) {
+    try {
+      return XynaFactory.getInstance().getFactoryManagement().getXynaOperatorControl().getUserManagement()
+         .getUser(ownerName) != null;
+    } catch (PersistenceLayerException e) {
+      throw new TokenManagementException(Code.STORAGE_UNAVAILABLE, "Could not verify the token owner.", e);
+    }
   }
 
   private static final class RegisteredClient {

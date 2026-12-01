@@ -48,7 +48,7 @@ public class TokenManagementServiceTest {
   private final InMemoryTokenRecordRepository repository = new InMemoryTokenRecordRepository();
   private final TokenManagementService service = new TokenManagementService(repository,
       new xfmg.tokenmanagement.validation.ClientJsonValidator(), new java.security.SecureRandom(),
-      Clock.fixed(now, ZoneOffset.UTC));
+      Clock.fixed(now, ZoneOffset.UTC), "test-user"::equals);
 
   @Test
   public void storesOnlyTokenHashAndResolvesForRegisteredAudience() throws NoSuchAlgorithmException {
@@ -56,9 +56,12 @@ public class TokenManagementServiceTest {
 
     IssuedToken issued = service.createToken("client-a", "{\"scope\":\"read\"}",
         DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60)),
-        new TokenIssuerContext("xyna-installation", TokenIssuerContext.Type.CLI));
+        "test-user", "Integration test", TokenIssuerContext.CLI);
 
     TokenRecord stored = repository.findById(issued.tokenId());
+    TokenInfo info = service.getTokenInfo(issued.tokenId());
+    assertEquals("test-user", info.ownerName());
+    assertEquals("Integration test", info.purpose());
     assertEquals(32, Base64.getUrlDecoder().decode(issued.rawToken()).length);
     assertNotEquals(issued.rawToken(), stored.tokenHash());
     assertEquals(toSha256Hex(issued.rawToken()), stored.tokenHash());
@@ -89,15 +92,13 @@ public class TokenManagementServiceTest {
   @Test
   public void validatesJsonSyntaxAndMakesRevocationIdempotent() {
     service.registerOrUpdateClient(definition(SCHEMA));
-    TokenIssuerContext issuer = new TokenIssuerContext("xyna-installation", TokenIssuerContext.Type.CLI);
-
     TokenManagementException invalidDetails = assertThrows(TokenManagementException.class,
         () -> service.createToken("client-a", "{\"scope\":",
-        DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60)), issuer));
+        DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60)), "test-user", null, TokenIssuerContext.CLI));
     assertEquals(TokenManagementException.Code.INVALID_DETAILS, invalidDetails.getCode());
 
     IssuedToken issued = service.createToken("client-a", "{\"scope\":1}",
-        DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60)), issuer);
+        DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60)), "test-user", null, TokenIssuerContext.CLI);
     assertEquals(TokenRevocationResult.Status.REVOKED, service.revokeToken(issued.tokenId()).getStatus());
     assertEquals(TokenRevocationResult.Status.ALREADY_REVOKED,
         service.revokeToken(issued.tokenId()).getStatus());
@@ -110,9 +111,22 @@ public class TokenManagementServiceTest {
 
     IssuedToken issued = service.createToken("client-a", "{\"unconstrained\":true}",
         DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60)),
-        new TokenIssuerContext("xyna-installation", TokenIssuerContext.Type.CLI));
+        "test-user", null, TokenIssuerContext.CLI);
 
+    assertEquals("", service.getTokenInfo(issued.tokenId()).purpose());
     assertEquals(TokenResolution.Status.VALID, service.resolveToken("client-a", issued.rawToken()).status());
+  }
+
+  @Test
+  public void rejectsMissingOrUnknownOwnersAndOversizedPurpose() {
+    service.registerOrUpdateClient(definition(SCHEMA));
+    String expiry = DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60));
+    for (String owner : new String[] {null, " ", "unknown-user"}) {
+      assertEquals(TokenManagementException.Code.INVALID_ARGUMENT, assertThrows(TokenManagementException.class,
+          () -> service.createToken("client-a", "{}", expiry, owner, null, TokenIssuerContext.CLI)).getCode());
+    }
+    assertEquals(TokenManagementException.Code.INVALID_ARGUMENT, assertThrows(TokenManagementException.class,
+        () -> service.createToken("client-a", "{}", expiry, "test-user", "x".repeat(256), TokenIssuerContext.CLI)).getCode());
   }
 
   private TokenClientDefinition definition(String schema) {
