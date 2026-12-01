@@ -51,7 +51,7 @@ public class McpServerConfigurationParameter extends FilterConfigurationParamete
   public static final StringParameter<String> TOKEN_CLIENT_ID =
       StringParameter.typeString("tokenClientId"). //
           documentation(Documentation. //
-              en("TokenManagement audience identifier, prefixed with mcpserver:").build()) //
+              en("TokenManagement audience identifier. The filter adds the mcpserver: prefix if missing").build()) //
           .optional().build();
 
   protected static final List<StringParameter<?>> ALL_PARAMETERS =
