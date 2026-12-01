@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -14,9 +15,9 @@ public class McpRequestPolicyTest {
   private static final String ALWAYS = "{\"op\":\"always\"}";
 
   @Test
-  public void publishedProtocolPresetAllowsDiscoveryAndListingButNotPrimitiveUse() throws IOException {
+  public void publishedProtocolGrantAllowsDiscoveryAndListingButNotPrimitiveUse() throws IOException {
     String hints = McpTokenClientDefinition.build("mcpserver:", null).getEditorHints();
-    String condition = McpRequestPolicy.parseRequest(hints).at("/presets/protocol").toString();
+    String condition = McpRequestPolicy.parseRequest(hints).at("/grants/protocol").toString();
     McpRequestPolicy policy = McpRequestPolicy.parse(withRules(rule(condition)));
     for (String method : new String[] {"server/discover", "initialize", "notifications/initialized", "ping",
         "tools/list", "resources/list", "prompts/list"}) {
@@ -25,6 +26,22 @@ public class McpRequestPolicyTest {
     for (String method : new String[] {"tools/call", "resources/read", "prompts/get", "unknown"}) {
       assertFalse(method, policy.allows(McpRequestPolicy.parseRequest("{\"method\":\"" + method + "\"}")));
     }
+  }
+
+  @Test
+  public void publishedToolGrantsMatchOnlyTheNamedToolCalls() throws IOException {
+    String hints = McpTokenClientDefinition.buildEditorHints(Set.of("protocol", "a\"b"));
+    var grants = McpRequestPolicy.parseRequest(hints).path("grants");
+    assertTrue(grants.has("protocol"));
+    assertTrue(grants.has("tool:protocol"));
+    String condition = grants.path("tool:a\"b").toString();
+    McpRequestPolicy policy = McpRequestPolicy.parse(withRules(rule(condition)));
+    assertTrue(policy.allows(McpRequestPolicy.parseRequest(
+        "{\"method\":\"tools/call\",\"params\":{\"name\":\"a\\\"b\"}}")));
+    assertFalse(policy.allows(McpRequestPolicy.parseRequest(
+        "{\"method\":\"tools/call\",\"params\":{\"name\":\"protocol\"}}")));
+    assertFalse(policy.allows(McpRequestPolicy.parseRequest(
+        "{\"method\":\"tools/list\",\"params\":{\"name\":\"a\\\"b\"}}")));
   }
 
   @Test

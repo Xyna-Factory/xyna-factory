@@ -17,8 +17,6 @@
  */
 package xfmg.tokenmanagement.cli.impl;
 
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -82,13 +80,11 @@ public final class TokenPermissionPolicyBuilder {
         }
         validateCondition(allAccessCondition, new ConditionCount(), 0);
         addRule(rules, allAccessCondition);
-      } else if (entry.startsWith("operation:")) {
-        addRule(rules, operationCondition(hints, entry.substring("operation:".length())));
-      } else if (entry.startsWith("preset:")) {
-        String name = entry.substring("preset:".length());
-        JsonNode condition = getPresets(hints).get(name);
+      } else if (entry.startsWith("grant:")) {
+        String name = entry.substring("grant:".length());
+        JsonNode condition = getGrants(hints).get(name);
         if (name.isBlank() || condition == null) {
-          throw invalid("Unknown permission preset '" + name + "'. Use listtokenclients to see available presets.");
+          throw invalid("Unknown permission grant '" + name + "'. Use listtokenclients to see available grants.");
         }
         addRule(rules, condition);
       } else if (entry.startsWith("rule:")) {
@@ -99,7 +95,7 @@ public final class TokenPermissionPolicyBuilder {
         addRule(rules, condition);
       } else {
         throw invalid("Unknown permission entry '" + entry
-            + "'. Use all, operation:<value>, preset:<name>, or rule:<condition>.");
+            + "'. Use all, grant:<name>, or rule:<condition>.");
       }
     }
 
@@ -149,24 +145,15 @@ public final class TokenPermissionPolicyBuilder {
     if (hints.has("allAccessCondition")) {
       descriptions.add("all");
     }
-    JsonNode presets = getPresets(hints);
-    var entries = presets.fields();
+    JsonNode grants = getGrants(hints);
+    var entries = grants.fields();
     while (entries.hasNext()) {
-      var preset = entries.next();
-      if (preset.getKey().isBlank()) {
-        throw invalid("Permission preset names must not be blank.");
+      var grant = entries.next();
+      if (grant.getKey().isBlank()) {
+        throw invalid("Permission grant names must not be blank.");
       }
-      validateCondition(preset.getValue(), new ConditionCount(), 0);
-      descriptions.add("preset:" + preset.getKey());
-    }
-    JsonNode operationLevel = hints.path("operationLevel");
-    if (operationLevel.isObject()) {
-      validateOperationHints(operationLevel);
-      JsonNode input = operationLevel.path("input");
-      JsonNode choices = input.path("enum");
-      for (JsonNode choice : choices) {
-        descriptions.add("operation:" + choice.asText());
-      }
+      validateCondition(grant.getValue(), new ConditionCount(), 0);
+      descriptions.add("grant:" + grant.getKey());
     }
     if (hints.path("advancedRules").asBoolean(false)) {
       descriptions.add("rule:<condition> (see createtoken help for condition syntax)");
@@ -177,102 +164,12 @@ public final class TokenPermissionPolicyBuilder {
     return descriptions;
   }
 
-  private JsonNode getPresets(JsonNode hints) {
-    JsonNode presets = hints.path("presets");
-    if (!presets.isMissingNode() && !presets.isObject()) {
-      throw invalid("The client's presets must be a JSON object.");
+  private JsonNode getGrants(JsonNode hints) {
+    JsonNode grants = hints.path("grants");
+    if (!grants.isMissingNode() && !grants.isObject()) {
+      throw invalid("The client's grants must be a JSON object.");
     }
-    return presets;
-  }
-
-  private JsonNode operationCondition(JsonNode hints, String rawValue) {
-    JsonNode operationLevel = hints.path("operationLevel");
-    validateOperationHints(operationLevel);
-    JsonNode input = operationLevel.path("input");
-    String path = input.path("path").asText(null);
-    String valueType = input.path("valueType").asText(null);
-    JsonNode value = parseOperationValue(rawValue, valueType);
-    JsonNode choices = input.path("enum");
-    boolean found = false;
-    for (JsonNode choice : choices) {
-      if (choice.equals(value)) {
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      throw invalid("Unknown operation permission '" + rawValue + "'. See listtokenclients for valid values.");
-    }
-
-    ObjectNode inputCondition = objectMapper.createObjectNode();
-    inputCondition.put("path", path);
-    inputCondition.put("op", "eq");
-    inputCondition.set("value", value);
-
-    ArrayNode conditions = objectMapper.createArrayNode();
-    JsonNode fixedConditions = operationLevel.get("fixedConditions");
-    if (fixedConditions != null) {
-      for (JsonNode condition : fixedConditions) {
-        conditions.add(condition.deepCopy());
-      }
-    }
-    conditions.add(inputCondition);
-    if (conditions.size() == 1) {
-      return conditions.get(0);
-    }
-    ObjectNode result = objectMapper.createObjectNode();
-    result.set("all", conditions);
-    return result;
-  }
-
-  private void validateOperationHints(JsonNode operationLevel) {
-    JsonNode input = operationLevel.path("input");
-    if (!operationLevel.isObject() || !input.isObject()) {
-      throw invalid("This client does not publish operation-level permission entries.");
-    }
-    String path = input.path("path").asText(null);
-    String valueType = input.path("valueType").asText(null);
-    JsonNode choices = input.path("enum");
-    if (!"eq".equals(input.path("op").asText()) || path == null || !choices.isArray()) {
-      throw invalid("This client's operation-level permission hint is not supported by the CLI editor.");
-    }
-    validatePath(path);
-    for (JsonNode choice : choices) {
-      if (choice.isContainerNode() || choice.isNull()
-          || !parseOperationValue(choice.asText(), valueType).equals(choice)) {
-        throw invalid("Operation choices must be scalar values matching the published valueType.");
-      }
-    }
-
-    JsonNode fixedConditions = operationLevel.get("fixedConditions");
-    if (fixedConditions != null) {
-      if (!fixedConditions.isArray()) {
-        throw invalid("The client's operationLevel.fixedConditions must be an array.");
-      }
-      for (JsonNode condition : fixedConditions) {
-        validateCondition(condition, new ConditionCount(), 0);
-      }
-    }
-  }
-
-  private JsonNode parseOperationValue(String value, String valueType) {
-    try {
-      if ("string".equals(valueType)) {
-        return objectMapper.getNodeFactory().textNode(value);
-      }
-      if ("integer".equals(valueType)) {
-        return objectMapper.getNodeFactory().numberNode(new BigInteger(value));
-      }
-      if ("number".equals(valueType)) {
-        return objectMapper.getNodeFactory().numberNode(new BigDecimal(value));
-      }
-      if ("boolean".equals(valueType) && ("true".equals(value) || "false".equals(value))) {
-        return objectMapper.getNodeFactory().booleanNode(Boolean.parseBoolean(value));
-      }
-    } catch (NumberFormatException e) {
-      throw invalid("Operation permission value does not match the published valueType '" + valueType + "'.");
-    }
-    throw invalid("Unsupported operation permission valueType '" + valueType + "'.");
+    return grants;
   }
 
   private JsonNode requiredConstant(JsonNode schema, String field) {

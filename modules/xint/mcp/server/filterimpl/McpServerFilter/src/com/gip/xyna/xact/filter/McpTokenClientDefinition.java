@@ -17,9 +17,7 @@
  */
 package com.gip.xyna.xact.filter;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 
 import xint.mcp.schema.Tool;
@@ -33,16 +31,14 @@ public final class McpTokenClientDefinition {
 
 
   public static TokenClientDefinition build(String clientId, McpPrimitivesData primitivesData) {
-    List<String> operationNames = new ArrayList<>();
-    Set<String> uniqueNames = new LinkedHashSet<>();
+    Set<String> toolNames = new LinkedHashSet<>();
     if (primitivesData != null) {
       for (Tool tool : primitivesData.getTools()) {
         if (tool != null && tool.getName() != null && !tool.getName().trim().isEmpty()) {
-          uniqueNames.add(tool.getName());
+          toolNames.add(tool.getName());
         }
       }
     }
-    operationNames.addAll(uniqueNames);
 
     String detailsSchema = """
         {
@@ -145,38 +141,29 @@ public final class McpTokenClientDefinition {
         }
         """;
 
-    StringBuilder enumJson = new StringBuilder("[");
-    for (int i = 0; i < operationNames.size(); i++) {
-      if (i > 0) {
-        enumJson.append(',');
-      }
-      enumJson.append('"').append(escapeJson(operationNames.get(i))).append('"');
-    }
-    enumJson.append(']');
-
-    String editorHints =
-        "{"
-        + "\"format\":\"json-request-rules/v1\","
-        + "\"allAccessCondition\":{\"op\":\"always\"},"
-        + "\"presets\":{\"protocol\":{\"path\":\"/method\",\"op\":\"in\","
-        + "\"value\":[\"server/discover\",\"initialize\",\"notifications/initialized\",\"ping\","
-        + "\"tools/list\",\"resources/list\",\"prompts/list\"]}},"
-        + "\"operationLevel\":{"
-        + "\"label\":\"MCP operation\","
-        + "\"fixedConditions\":[{\"path\":\"/method\",\"op\":\"eq\",\"value\":\"tools/call\"}],"
-        + "\"input\":{\"label\":\"MCP tool name\",\"path\":\"/params/name\",\"op\":\"eq\",\"valueType\":\"string\",\"enum\":"
-        + enumJson + "}"
-        + "},"
-        + "\"advancedRules\":true"
-        + "}";
-
     return new TokenClientDefinition.Builder()
         .clientId(clientId)
         .displayName("MCP server filter")
         .description("Authorization rules for requests to this MCP server")
         .detailsSchema(detailsSchema)
-        .editorHints(editorHints)
+        .editorHints(buildEditorHints(toolNames))
         .instance();
+  }
+
+  static String buildEditorHints(Set<String> toolNames) {
+    StringBuilder grants = new StringBuilder("\"grants\":{\"protocol\":{\"path\":\"/method\",\"op\":\"in\","
+        + "\"value\":[\"server/discover\",\"initialize\",\"notifications/initialized\",\"ping\","
+        + "\"tools/list\",\"resources/list\",\"prompts/list\"]}");
+    for (String toolName : toolNames) {
+      String escapedName = escapeJson(toolName);
+      grants.append(",\"tool:").append(escapedName).append("\":{\"all\":[")
+          .append("{\"path\":\"/method\",\"op\":\"eq\",\"value\":\"tools/call\"},")
+          .append("{\"path\":\"/params/name\",\"op\":\"eq\",\"value\":\"").append(escapedName)
+          .append("\"}]}");
+    }
+    grants.append('}');
+    return "{\"format\":\"json-request-rules/v1\",\"allAccessCondition\":{\"op\":\"always\"},"
+        + grants + ",\"advancedRules\":true}";
   }
 
 

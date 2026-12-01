@@ -35,43 +35,46 @@ public class TokenPermissionPolicyBuilderTest {
       + "\"version\":{\"const\":1},\"default\":{\"const\":\"deny\"},\"rules\":{\"type\":\"array\"}}}";
   private static final String HINTS = "{\"format\":\"json-request-rules/v1\","
       + "\"allAccessCondition\":{\"op\":\"always\"},"
-      + "\"operationLevel\":{\"fixedConditions\":[{\"path\":\"/method\",\"op\":\"eq\","
-      + "\"value\":\"tools/call\"}],\"input\":{\"path\":\"/params/name\",\"op\":\"eq\","
-      + "\"valueType\":\"string\",\"enum\":[\"list\",\"execute\"]}},\"advancedRules\":true}";
+      + "\"grants\":{\"status\":{\"path\":\"/action\",\"op\":\"eq\",\"value\":\"status\"},"
+      + "\"execute\":{\"all\":[{\"path\":\"/method\",\"op\":\"eq\",\"value\":\"tools/call\"},"
+      + "{\"path\":\"/params/name\",\"op\":\"eq\",\"value\":\"execute\"}]}},\"advancedRules\":true}";
 
   private final ObjectMapper objectMapper = new ObjectMapper();
   private final TokenPermissionPolicyBuilder builder = new TokenPermissionPolicyBuilder();
 
   @Test
-  public void buildsAllAccessAndOperationEntriesFromDefinitionHints() throws Exception {
+  public void buildsAllAccessAndGrantEntriesFromDefinitionHints() throws Exception {
     JsonNode allPolicy = objectMapper.readTree(builder.build(definition(), new String[] {"all"}));
     assertEquals("example-policy", allPolicy.path("policyType").asText());
     assertEquals("always", allPolicy.path("rules").get(0).path("when").path("op").asText());
 
-    JsonNode operationPolicy = objectMapper.readTree(builder.build(definition(), new String[] {"operation:execute"}));
-    JsonNode conditions = operationPolicy.path("rules").get(0).path("when").path("all");
+    JsonNode grantPolicy = objectMapper.readTree(builder.build(definition(), new String[] {"grant:execute"}));
+    JsonNode conditions = grantPolicy.path("rules").get(0).path("when").path("all");
     assertEquals("tools/call", conditions.get(0).path("value").asText());
     assertEquals("execute", conditions.get(1).path("value").asText());
   }
 
   @Test
-  public void listsAndCombinesClientDefinedPresets() throws Exception {
-    String hints = HINTS.replace("\"advancedRules\":true", """
-        "presets":{"status":{"path":"/action","op":"eq","value":"status"}},"advancedRules":true
-        """);
-    TokenClientDefinition client = new TokenClientDefinition("client-a", "Client A", "Test client", SCHEMA, hints);
-    JsonNode policy = objectMapper.readTree(builder.build(client, new String[] {"preset:status", "operation:execute"}));
+  public void listsAndCombinesClientDefinedGrants() throws Exception {
+    TokenClientDefinition client = definition();
+    JsonNode policy = objectMapper.readTree(builder.build(client, new String[] {"grant:status", "grant:execute"}));
     assertEquals(2, policy.path("rules").size());
     assertEquals(objectMapper.readTree("""
         {"path":"/action","op":"eq","value":"status"}
         """), policy.at("/rules/0/when"));
-    TokenClientDefinition noTools = new TokenClientDefinition("client-a", "Client A", "Test client", SCHEMA,
-        hints.replace("[\"list\",\"execute\"]", "[]"));
-    assertTrue(builder.describeAvailableEntries(noTools).contains("preset:status"));
-    assertThrows(IllegalArgumentException.class, () -> builder.build(client, new String[] {"preset:unknown"}));
+    assertTrue(builder.describeAvailableEntries(client).contains("grant:status"));
+    assertTrue(builder.describeAvailableEntries(client).contains("grant:execute"));
+    assertThrows(IllegalArgumentException.class, () -> builder.build(client, new String[] {"grant:unknown"}));
+    assertThrows(IllegalArgumentException.class, () -> builder.build(client, new String[] {"grant:"}));
+    assertThrows(IllegalArgumentException.class, () -> builder.build(client, new String[] {"preset:status"}));
+    assertThrows(IllegalArgumentException.class, () -> builder.build(client, new String[] {"operation:execute"}));
     TokenClientDefinition malformed = new TokenClientDefinition("client-a", "Client A", "Test client", SCHEMA,
-        hints.replace("\"op\":\"eq\",\"value\":\"status\"", "\"op\":\"unknown\",\"value\":\"status\""));
-    assertThrows(IllegalArgumentException.class, () -> builder.build(malformed, new String[] {"preset:status"}));
+        HINTS.replace("\"op\":\"eq\",\"value\":\"status\"", "\"op\":\"unknown\",\"value\":\"status\""));
+    assertThrows(IllegalArgumentException.class, () -> builder.build(malformed, new String[] {"grant:status"}));
+    assertThrows(IllegalArgumentException.class, () -> builder.describeAvailableEntries(malformed));
+    TokenClientDefinition invalidGrants = new TokenClientDefinition("client-a", "Client A", "Test client", SCHEMA,
+        "{\"format\":\"json-request-rules/v1\",\"grants\":[]}");
+    assertThrows(IllegalArgumentException.class, () -> builder.build(invalidGrants, new String[] {"grant:status"}));
   }
 
   @Test
@@ -87,9 +90,7 @@ public class TokenPermissionPolicyBuilderTest {
   }
 
   @Test
-  public void rejectsUnknownOperationsAndInvalidJsonPointers() {
-    assertThrows(IllegalArgumentException.class,
-        () -> builder.build(definition(), new String[] {"operation:unknown"}));
+  public void rejectsInvalidJsonPointers() {
     assertThrows(IllegalArgumentException.class,
         () -> builder.build(definition(), new String[] {"rule:exists(\"/bad~2path\")"}));
   }
