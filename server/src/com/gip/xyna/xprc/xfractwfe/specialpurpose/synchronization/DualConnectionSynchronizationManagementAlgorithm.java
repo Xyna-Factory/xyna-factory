@@ -123,8 +123,7 @@ public class DualConnectionSynchronizationManagementAlgorithm implements Synchro
           }
         } else {
           long now = System.currentTimeMillis();
-          // convert timeout to long to avoid integer overflow
-          if (firstExecutionTimeInMilliSeconds + new Long(timeoutInSeconds) * 1000 < now) {
+          if (firstExecutionTimeInMilliSeconds + timeoutInSeconds * 1000L < now) {
             // the entry may be gone due to a server restart or crash, but the parameter firstExecutionTime is
             // passed
             // by the workflow engine

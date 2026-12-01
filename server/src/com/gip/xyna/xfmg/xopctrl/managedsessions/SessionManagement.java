@@ -58,6 +58,7 @@ import com.gip.xyna.xfmg.xods.XynaFactoryManagementODS;
 import com.gip.xyna.xfmg.xods.configuration.Configuration;
 import com.gip.xyna.xfmg.xods.configuration.IPropertyChangeListener;
 import com.gip.xyna.xfmg.xods.configuration.XynaProperty;
+import com.gip.xyna.xfmg.xods.configuration.XynaPropertyUtils.UserType;
 import com.gip.xyna.xfmg.xopctrl.managedsessions.ManagedSession.GUI_SESSION_STATE;
 import com.gip.xyna.xfmg.xopctrl.managedsessions.notification.AChangeEvent;
 import com.gip.xyna.xfmg.xopctrl.managedsessions.notification.AChangeNotificationListener;
@@ -103,8 +104,8 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
   /*
    * ACHTUNG: bei änderungen auch in der dokumentation anpassen
    */
-  public final static Long DEFAULT_GUI_SESSION_TIMEOUT_SECONDS = new Long(15 * 60);
-  public final static Long DEFAULT_SESSION_DELETION_INTERVAL = new Long(30 * 60);
+  public final static Long DEFAULT_GUI_SESSION_TIMEOUT_SECONDS = 15L * 60L;
+  public final static Long DEFAULT_SESSION_DELETION_INTERVAL = 30L * 60L;
 
   private volatile boolean isShuttingDown = false;
 
@@ -165,8 +166,8 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
       after(DependencyRegister.class, XynaProperty.class).
       execAsync(new Runnable() { public void run() {
         
-        XynaProperty.GUI_SESSION_TIMEOUT_SECONDS.registerDependency(DEFAULT_NAME);
-        XynaProperty.GUI_SESSION_DELETION_INTERVAL.registerDependency(DEFAULT_NAME);
+        XynaProperty.GUI_SESSION_TIMEOUT_SECONDS.registerDependency(UserType.XynaFactory, DEFAULT_NAME);
+        XynaProperty.GUI_SESSION_DELETION_INTERVAL.registerDependency(UserType.XynaFactory, DEFAULT_NAME);
         
         sessionTimeout = getSessionTimeout();
         deletionInterval = getDeletionInterval();

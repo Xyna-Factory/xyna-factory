@@ -41,13 +41,13 @@ public class BashCompletion implements CommandExecution {
 
   static Logger logger = CentralFactoryLogging.getLogger(BashCompletion.class);
  
-  public void execute(AllArgs allArgs, CommandLineWriter clw) throws ClassNotFoundException, InstantiationException, IllegalAccessException {
+  public void execute(AllArgs allArgs, CommandLineWriter clw) throws ClassNotFoundException, ReflectiveOperationException {
     String bashCompletion = createBashCompletion();
     clw.writeString( bashCompletion );
     clw.writeEndToCommandLine(ReturnCode.SILENT); //verhindert Ausgabe von "ok"
   }
 
-  private String createBashCompletion() throws ClassNotFoundException, InstantiationException, IllegalAccessException {
+  private String createBashCompletion() throws ClassNotFoundException, ReflectiveOperationException {
     
     Map<String, Class<? extends AXynaCommand>> commands = CLIRegistry.getInstance().getAllDistinctCommandClasses();
     /*
@@ -91,7 +91,7 @@ public class BashCompletion implements CommandExecution {
     return sb.toString();
   }
 
-  private String commandParamList(StringBuilder sb, Map<String, Class<? extends AXynaCommand>> commands) throws InstantiationException, IllegalAccessException {
+  private String commandParamList(StringBuilder sb, Map<String, Class<? extends AXynaCommand>> commands) throws ReflectiveOperationException {
     for( Map.Entry<String, Class<? extends AXynaCommand>> entry : commands.entrySet() ) {
       sb.append("    ").append(entry.getKey()).append(")\n");
       sb.append("      COMPREPLY=( $(compgen -W \"").append(appendOptions(sb, entry.getValue()) ).append("\" -- ${cur}) )\n");
@@ -101,7 +101,7 @@ public class BashCompletion implements CommandExecution {
     return "";//dummy
   }
 
-  private String appendOptions(StringBuilder sb, Class<? extends AXynaCommand> aXynaCommandClass) throws InstantiationException, IllegalAccessException {
+  private String appendOptions(StringBuilder sb, Class<? extends AXynaCommand> aXynaCommandClass) throws ReflectiveOperationException {
     Collection<Option> options = XynaFactoryCLIConnection.getOptions( aXynaCommandClass );
     String sep = "-";
     for( Option option : options ) {

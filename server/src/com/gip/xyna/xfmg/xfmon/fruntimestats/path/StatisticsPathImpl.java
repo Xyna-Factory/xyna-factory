@@ -118,7 +118,7 @@ public class StatisticsPathImpl implements StatisticsPath {
     for (StatisticsPathPart part : path) {
       value += part.hashCode();
     }
-    return new Integer(value);
+    return value;
   }
   
   
@@ -189,9 +189,9 @@ public class StatisticsPathImpl implements StatisticsPath {
   }
   
   
-  public static StatisticsPath aggregationStackToPath(StatisticsAggregator aggregator) {
+  public static StatisticsPath aggregationStackToPath(StatisticsAggregator<?, ?> aggregator) {
     StatisticsPath path = new StatisticsPathImpl();
-    StatisticsAggregator curr = aggregator;
+    StatisticsAggregator<?, ?> curr = aggregator;
     while (curr != null) {
       path = path.append(curr.getPathpart());
       if (curr == curr.getNextAggregationPart()) {
