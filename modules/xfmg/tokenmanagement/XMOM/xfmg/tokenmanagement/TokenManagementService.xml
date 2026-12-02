@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ * Copyright 2026 Xyna GmbH, Germany
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *  http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+-->
+<DataType Label="Token Management Service" TypeName="TokenManagementService" TypePath="xfmg.tokenmanagement" Version="1.0" xmlns="http://www.gip.com/xyna/xdev/xfractmod">
+  <Meta>
+    <IsServiceGroupOnly>true</IsServiceGroupOnly>
+  </Meta>
+  <Libraries>TokenManagementServiceImpl.jar</Libraries>
+  <Libraries>jackson-core-2.22.4.jar</Libraries>
+  <Libraries>jackson-databind-2.22.4.jar</Libraries>
+  <Libraries>jackson-annotations-2.22.jar</Libraries>
+  <Service Label="Token Management" TypeName="TokenManagement">
+    <Operation IsStatic="true" Label="Resolve Token" Name="resolveToken">
+      <Input>
+        <Data Label="Client ID" ReferenceName="Text" ReferencePath="base" VariableName="clientId"/>
+        <Data Label="Raw Token" ReferenceName="Text" ReferencePath="base" VariableName="rawToken"/>
+      </Input>
+      <Output>
+        <Data Label="Resolution" ReferenceName="TokenResolution" ReferencePath="xfmg.tokenmanagement" VariableName="resolution"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.resolveToken(clientId, rawToken);</CodeSnippet></SourceCode>
+    </Operation>
+    <Operation IsStatic="true" Label="Create Token" Name="createToken" RequiresXynaOrder="true">
+      <Input>
+        <Data Label="Client ID" ReferenceName="Text" ReferencePath="base" VariableName="clientId"/>
+        <Data Label="Details JSON" ReferenceName="Text" ReferencePath="base" VariableName="detailsJson"/>
+        <Data Label="Expires At UTC" ReferenceName="Text" ReferencePath="base" VariableName="expiresAtUtc"/>
+        <Data Label="Owner Name" ReferenceName="Text" ReferencePath="base" VariableName="ownerName"/>
+        <Data Label="Purpose" ReferenceName="Text" ReferencePath="base" VariableName="purpose"/>
+      </Input>
+      <Output>
+        <Data Label="Issued Token" ReferenceName="IssuedToken" ReferencePath="xfmg.tokenmanagement" VariableName="issuedToken"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.createToken(correlatedXynaOrder, clientId, detailsJson, expiresAtUtc, ownerName, purpose);</CodeSnippet></SourceCode>
+    </Operation>
+    <Operation IsStatic="true" Label="Get Token Info" Name="getTokenInfo">
+      <Input><Data Label="Token ID" ReferenceName="Text" ReferencePath="base" VariableName="tokenId"/></Input>
+      <Output>
+        <Data Label="Token Info" ReferenceName="TokenInfo" ReferencePath="xfmg.tokenmanagement" VariableName="tokenInfo"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.getTokenInfo(tokenId);</CodeSnippet></SourceCode>
+    </Operation>
+    <Operation IsStatic="true" Label="Revoke Token" Name="revokeToken">
+      <Input><Data Label="Token ID" ReferenceName="Text" ReferencePath="base" VariableName="tokenId"/></Input>
+      <Output>
+        <Data Label="Revocation Result" ReferenceName="TokenRevocationResult" ReferencePath="xfmg.tokenmanagement" VariableName="result"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.revokeToken(tokenId);</CodeSnippet></SourceCode>
+    </Operation>
+    <Operation IsStatic="true" Label="Register or Update Token Client" Name="registerOrUpdateTokenClient">
+      <Input>
+        <Data Label="Definition" ReferenceName="TokenClientDefinition" ReferencePath="xfmg.tokenmanagement" VariableName="definition"/>
+      </Input>
+      <Output>
+        <Data Label="Registration Result" ReferenceName="TokenClientRegistrationResult" ReferencePath="xfmg.tokenmanagement" VariableName="result"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.registerOrUpdateTokenClient(definition);</CodeSnippet></SourceCode>
+    </Operation>
+    <Operation IsStatic="true" Label="Unregister Token Client" Name="unregisterTokenClient">
+      <Input><Data Label="Client ID" ReferenceName="Text" ReferencePath="base" VariableName="clientId"/></Input>
+      <Output>
+        <Data Label="Registration Result" ReferenceName="TokenClientRegistrationResult" ReferencePath="xfmg.tokenmanagement" VariableName="result"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.unregisterTokenClient(clientId);</CodeSnippet></SourceCode>
+    </Operation>
+    <Operation IsStatic="true" Label="List Token Clients" Name="listTokenClients">
+      <Input/>
+      <Output>
+        <Data IsList="true" Label="Token Clients" ReferenceName="TokenClientDefinition" ReferencePath="xfmg.tokenmanagement" VariableName="clients"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.listTokenClients();</CodeSnippet></SourceCode>
+    </Operation>
+    <Operation IsStatic="true" Label="Get Token Client Definition" Name="getTokenClientDefinition">
+      <Input><Data Label="Client ID" ReferenceName="Text" ReferencePath="base" VariableName="clientId"/></Input>
+      <Output>
+        <Data Label="Token Client Definition" ReferenceName="TokenClientDefinition" ReferencePath="xfmg.tokenmanagement" VariableName="definition"/>
+      </Output>
+      <Throws><Exception ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError"/></Throws>
+      <SourceCode><CodeSnippet Type="Java">return xfmg.tokenmanagement.TokenManagementServiceImpl.getTokenClientDefinition(clientId);</CodeSnippet></SourceCode>
+    </Operation>
+  </Service>
+</DataType>

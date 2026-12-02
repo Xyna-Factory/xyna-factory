@@ -62,16 +62,18 @@ public interface McpMethodHandler {
     private final McpLegacySession session;
     private final McpPrimitivesData primitivesData;
     private final Era era;
+    private final String tokenId;
 
 
     public McpRequestData(HTTPTriggerConnection tc, JSONObject payload, Map<String, McpLegacySession> sessions, McpLegacySession session,
-                          McpPrimitivesData primitivesData, Era era) {
+                          McpPrimitivesData primitivesData, Era era, String tokenId) {
       this.tc = tc;
       this.payload = payload;
       this.sessions = sessions;
       this.session = session;
       this.primitivesData = primitivesData;
       this.era = era;
+      this.tokenId = tokenId;
     }
 
 
@@ -102,6 +104,10 @@ public interface McpMethodHandler {
 
     public Era getEra() {
       return era;
+    }
+
+    public String getTokenId() {
+      return tokenId;
     }
   }
 }
