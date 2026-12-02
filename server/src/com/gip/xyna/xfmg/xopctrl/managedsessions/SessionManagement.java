@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Map.Entry;
-import java.util.Random;
+import java.security.SecureRandom;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -112,7 +112,7 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
   private PreparedQuery<ManagedSession> selectTimedoutSessions;
   private SessionDeletionRunnable deletionRunnable;
 
-  private final Random random;
+  private final SecureRandom random;
 
   private final AtomicLong changeNotificationListenerIdGenerator = new AtomicLong(1);
   private final Map<String, Map<Long, AChangeNotificationListener>> changeNotificationListeners =
@@ -136,7 +136,7 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
   public SessionManagement() throws XynaException {
 
     super();
-    random = new Random();
+    random = new SecureRandom();
 
   }
 
@@ -797,21 +797,11 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
    */
   private String getRandomSessionIdString() {
     StringBuilder temp = new StringBuilder();
-    StringBuilder idBuffer = new StringBuilder();
-    //36.15 | 36: random int ; 15 SystemTime with leading zeros 
-    for (int i = 0; i < 36; i++) {
+    for (int i = 0; i < 37; i++) {
        int randomNumber = random.nextInt(10); // creates a Number between 0 and 9
        temp.append(randomNumber);
     }
-    idBuffer.append(temp.toString());
-    idBuffer.append(".");
-    temp = new StringBuilder();
-    temp.append(System.currentTimeMillis());
-    while (temp.length() < 15) {
-      temp.insert(0, "0");
-    }
-    idBuffer.append(temp.toString());
-    return idBuffer.toString();
+    return temp.toString();
   }
 
 
