@@ -28,7 +28,6 @@ import com.gip.xyna.CentralFactoryLogging;
 import com.gip.xyna.XynaFactory;
 import com.gip.xyna.utils.exceptions.XynaException;
 import com.gip.xyna.xact.filter.CallStatistics.StatisticsEntry;
-import com.gip.xyna.xact.filter.ConfigurableFilterAction;
 import com.gip.xyna.xact.filter.FilterAction.FilterActionInstance;
 import com.gip.xyna.xact.filter.actions.*;
 import com.gip.xyna.xact.filter.actions.auth.ChangePasswordAction;
@@ -146,6 +145,10 @@ public class H5XdevFilter extends ConnectionFilter<HTTPTriggerConnection> {
       .setDefaultDocumentation(DocumentationLanguage.EN, "Remove stacktraces from error responses.")
       .setDefaultDocumentation(DocumentationLanguage.DE, "Entferne Stacktraces aus Fehlern in Antwortnachrichten.");
 
+  public static final XynaPropertyBoolean KEEP_SESSIONS_ON_UNDEPLOYMENT = new XynaPropertyBoolean("xmcp.guihttp.keep_sessions_on_undeploy", false)
+      .setDefaultDocumentation(DocumentationLanguage.EN, "Should Undeploying the Filter delete all sessions?")
+      .setDefaultDocumentation(DocumentationLanguage.DE, "Sollen beim Undeploy des Filters alle Sessions entfernt werden?");
+  
   private H5XdevFilterParameter config;
 
   @Override
@@ -436,7 +439,8 @@ public class H5XdevFilter extends ConnectionFilter<HTTPTriggerConnection> {
     STRICT_TRANSPORT_SECURITY.registerDependency(UserType.Filter, NAME);
     STRICT_TRANSPORT_SECURITY_MAX_AGE.registerDependency(UserType.Filter, NAME);
     SUPPRESS_STACKTRACES.registerDependency(UserType.Filter, NAME);
-
+    KEEP_SESSIONS_ON_UNDEPLOYMENT.registerDependency(UserType.Filter, NAME);
+    
     XmomUndoRedoHistory.REDO_LIMIT.registerDependency(UserType.Filter, NAME);
     XmomUndoRedoHistory.UNDO_LIMIT.registerDependency(UserType.Filter, NAME);
 
@@ -451,7 +455,7 @@ public class H5XdevFilter extends ConnectionFilter<HTTPTriggerConnection> {
   @SuppressWarnings("rawtypes")
   public void onUndeployment(EventListener triggerInstance) {
 
-    if(xmomGui != null) {
+    if(xmomGui != null && !KEEP_SESSIONS_ON_UNDEPLOYMENT.get()) {
       try {
         xmomGui.quitSessionsForAllKnownLogins();
       } catch (Exception ex) {
