@@ -728,6 +728,12 @@ public class XynaProcessing extends XynaProcessingBase {
       } catch (PersistenceLayerException e) {
         logger.error("Failed to backup orderarchive.", e);
       }
+
+      try {
+        getOrderBackupManagement().publishOrdersForTakeover();
+      } catch (PersistenceLayerException e) {
+        logger.error("Failed to publish waiting orders for takeover.", e);
+      }
     }
 
   }
