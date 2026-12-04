@@ -643,8 +643,9 @@ public class VetoCacheTestHelper extends TestCase {
     }
     
     @Override
-    public void initVetoCache(int binding) {
+    public boolean initVetoCache(int binding) {
       //hier nicht möglich
+      return true;
     }
     
     @Override

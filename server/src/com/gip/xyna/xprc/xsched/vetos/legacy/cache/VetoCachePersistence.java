@@ -36,8 +36,9 @@ public interface VetoCachePersistence {
    * Macht eine Prüfung, ob Veto korrekt in DB eingetragen war.
    * Falls nicht, werden diese aus der DB entfernt.
    * @param binding
+   * @return true if initialization completed successfully
    */
-  public void initVetoCache(int binding);
+  public boolean initVetoCache(int binding);
   
   /**
    * Speichert die Vetos aus toPersist und löscht die Vetos aus toDelete.
