@@ -96,9 +96,13 @@ public enum VetoManagementAlgorithmType implements DocumentedEnum {
       
       VetoCacheProcessor vcp = null;
       if( mode == ClusterMode.Local ) {
-        vcp = new VCP_Local(vc, persistence);
-        persistence.initVetoCache(-1);
-        persistence.cleanupVetoCache();
+        if( persistence.initVetoCache(-1) ) {
+          vcp = new VCP_Local(vc, persistence);
+          persistence.cleanupVetoCache();
+        } else {
+          logger.error("Could not initialize veto cache; starting in unsupported mode");
+          vcp = new VCP_Unsupported(vc, persistence);
+        }
       } else {
         vcp = new VCP_Unsupported(vc, persistence);
       }
@@ -120,6 +124,25 @@ public enum VetoManagementAlgorithmType implements DocumentedEnum {
       VetoCachePersistence persistence = ((VCP_Abstract)vcpOld).getPersistence();
       VetoCacheProcessor vcp = null;
       
+      if( oldMode == ClusterMode.Unsupported ) {
+        switch(mode) {
+        case Clustered:
+          if( !persistence.initVetoCache(persistence.getOwnBinding()) ) {
+            logger.warn("Could not initialize veto cache; remaining in unsupported mode");
+            return;
+          }
+          break;
+        case Local:
+          if( !persistence.initVetoCache(-1) ) {
+            logger.warn("Could not initialize veto cache; remaining in unsupported mode");
+            return;
+          }
+          break;
+        case Unsupported:
+          break;
+        }
+      }
+
       switch( mode ) {
         case Clustered:
           VCP_Clustered vcpc = new VCP_Clustered(vc, persistence, persistence.getOwnBinding() );
@@ -133,19 +156,6 @@ public enum VetoManagementAlgorithmType implements DocumentedEnum {
         case Unsupported:
           vcp = new VCP_Unsupported(vc, persistence);
           break;
-      }
-      
-      if( oldMode == ClusterMode.Unsupported ) {
-        switch(mode) {
-        case Clustered:
-          persistence.initVetoCache(persistence.getOwnBinding());
-          break;
-        case Local:
-          persistence.initVetoCache(-1);
-          break;
-        case Unsupported:
-          break;
-        }
       }
       
       if( oldMode == ClusterMode.Clustered && mode == ClusterMode.Local ) {
