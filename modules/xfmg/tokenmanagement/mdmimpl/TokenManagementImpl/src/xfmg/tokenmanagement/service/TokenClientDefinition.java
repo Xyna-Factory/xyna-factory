@@ -17,40 +17,6 @@
  */
 package xfmg.tokenmanagement.service;
 
-public final class TokenClientDefinition {
-
-  private final String clientId;
-  private final String displayName;
-  private final String description;
-  private final String detailsSchema;
-  private final String editorHints;
-
-  public TokenClientDefinition(String clientId, String displayName, String description, String detailsSchema,
-      String editorHints) {
-    this.clientId = clientId;
-    this.displayName = displayName;
-    this.description = description;
-    this.detailsSchema = detailsSchema;
-    this.editorHints = editorHints;
-  }
-
-  public String getClientId() {
-    return clientId;
-  }
-
-  public String getDisplayName() {
-    return displayName;
-  }
-
-  public String getDescription() {
-    return description;
-  }
-
-  public String getDetailsSchema() {
-    return detailsSchema;
-  }
-
-  public String getEditorHints() {
-    return editorHints;
-  }
+public record TokenClientDefinition(String clientId, String displayName, String description, String detailsSchema,
+    String editorHints) {
 }

@@ -44,11 +44,11 @@ public final class TokenPermissionPolicyBuilder {
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
   public String build(TokenClientDefinition definition, String[] permissionEntries) {
-    JsonNode hints = readObject(definition.getEditorHints(), "editorHints");
+    JsonNode hints = readObject(definition.editorHints(), "editorHints");
     if (!FORMAT.equals(hints.path("format").asText())) {
       throw invalid("This client does not use the " + FORMAT + " permission editor; use -detailsJson.");
     }
-    JsonNode schema = readObject(definition.getDetailsSchema(), "detailsSchema");
+    JsonNode schema = readObject(definition.detailsSchema(), "detailsSchema");
     validateRulesSchema(schema);
     JsonNode policyType = requiredConstant(schema, "policyType");
     JsonNode version = requiredConstant(schema, "version");
@@ -132,23 +132,21 @@ public final class TokenPermissionPolicyBuilder {
   }
 
   public List<String> describeAvailableEntries(TokenClientDefinition definition) {
-    JsonNode hints = definition.getEditorHints() == null ? null
-        : readObject(definition.getEditorHints(), "editorHints");
+    JsonNode hints = definition.editorHints() == null ? null
+        : readObject(definition.editorHints(), "editorHints");
     if (hints == null || !FORMAT.equals(hints.path("format").asText())) {
       String format = hints == null ? "not provided" : hints.path("format").asText("not provided");
       return List.of("No built-in permission-entry editor for format '" + format
           + "'; use -detailsJson for this client.");
     }
-    validateRulesSchema(readObject(definition.getDetailsSchema(), "detailsSchema"));
+    validateRulesSchema(readObject(definition.detailsSchema(), "detailsSchema"));
 
     List<String> descriptions = new ArrayList<>();
     if (hints.has("allAccessCondition")) {
       descriptions.add("all");
     }
     JsonNode grants = getGrants(hints);
-    var entries = grants.fields();
-    while (entries.hasNext()) {
-      var grant = entries.next();
+    for (var grant : grants.properties()) {
       if (grant.getKey().isBlank()) {
         throw invalid("Permission grant names must not be blank.");
       }

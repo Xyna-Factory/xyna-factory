@@ -41,9 +41,9 @@ public final class ListtokenclientsImpl extends XynaCommandImplementation<Listto
 
     StringBuilder output = new StringBuilder();
     for (TokenClientDefinition client : clients) {
-      output.append("Client ID: \"").append(TokenManagementCliSupport.oneLine(client.getClientId())).append("\"").append('\n')
-          .append("Name: ").append(TokenManagementCliSupport.oneLine(client.getDisplayName())).append('\n')
-          .append("Description: ").append(TokenManagementCliSupport.oneLine(client.getDescription())).append('\n')
+      output.append("Client ID: \"").append(TokenManagementCliSupport.oneLine(client.clientId())).append("\"").append('\n')
+          .append("Name: ").append(TokenManagementCliSupport.oneLine(client.displayName())).append('\n')
+          .append("Description: ").append(TokenManagementCliSupport.oneLine(client.description())).append('\n')
           .append("Permission entries:\n");
       try {
         for (String entry : policyBuilder.describeAvailableEntries(client)) {
@@ -52,8 +52,8 @@ public final class ListtokenclientsImpl extends XynaCommandImplementation<Listto
       } catch (IllegalArgumentException e) {
         output.append("  Permission entries unavailable: ").append(e.getMessage()).append('\n');
       }
-      output.append("Details schema: ").append(TokenManagementCliSupport.oneLine(client.getDetailsSchema())).append('\n')
-          .append("Editor hints: ").append(TokenManagementCliSupport.oneLine(client.getEditorHints())).append("\n\n");
+      output.append("Details schema: ").append(TokenManagementCliSupport.oneLine(client.detailsSchema())).append('\n')
+          .append("Editor hints: ").append(TokenManagementCliSupport.oneLine(client.editorHints())).append("\n\n");
     }
     TokenManagementCliSupport.write(statusOutputStream, output.toString());
   }

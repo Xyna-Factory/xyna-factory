@@ -32,6 +32,6 @@ public final class RevoketokenImpl extends XynaCommandImplementation<Revoketoken
   public void execute(OutputStream statusOutputStream, Revoketoken payload) throws XynaException {
     TokenRevocationResult result = TokenManagementServiceRuntime.getService().revokeToken(payload.getTokenid());
     TokenManagementCliSupport.write(statusOutputStream,
-        "Token " + result.getTokenId() + ": " + result.getStatus().name() + "\n");
+        "Token " + result.tokenId() + ": " + result.status().name() + "\n");
   }
 }

@@ -103,7 +103,7 @@ public class TokenManagementServiceServiceOperationImpl
     return translate(() -> {
       xfmg.tokenmanagement.service.TokenRevocationResult result =
           TokenManagementServiceRuntime.getService().revokeToken(textValue(tokenId));
-      return new TokenRevocationResult(result.getTokenId(), result.getStatus().name());
+      return new TokenRevocationResult(result.tokenId(), result.status().name());
     });
   }
 
@@ -117,7 +117,7 @@ public class TokenManagementServiceServiceOperationImpl
               definition.getEditorHints());
       xfmg.tokenmanagement.service.TokenClientRegistrationResult result =
           TokenManagementServiceRuntime.getService().registerOrUpdateClient(internal);
-      return new TokenClientRegistrationResult(result.getClientId(), result.getStatus().name());
+      return new TokenClientRegistrationResult(result.clientId(), result.status().name());
     });
   }
 
@@ -126,7 +126,7 @@ public class TokenManagementServiceServiceOperationImpl
     return translate(() -> {
       xfmg.tokenmanagement.service.TokenClientRegistrationResult result =
           TokenManagementServiceRuntime.getService().unregisterClient(textValue(clientId));
-      return new TokenClientRegistrationResult(result.getClientId(), result.getStatus().name());
+      return new TokenClientRegistrationResult(result.clientId(), result.status().name());
     });
   }
 
@@ -153,8 +153,8 @@ public class TokenManagementServiceServiceOperationImpl
   }
 
   private TokenClientDefinition toXmomDefinition(xfmg.tokenmanagement.service.TokenClientDefinition definition) {
-    return new TokenClientDefinition(definition.getClientId(), definition.getDisplayName(),
-        definition.getDescription(), definition.getDetailsSchema(), definition.getEditorHints());
+    return new TokenClientDefinition(definition.clientId(), definition.displayName(),
+        definition.description(), definition.detailsSchema(), definition.editorHints());
   }
 
   private TokenIssuerContext getIssuerContext(XynaOrderServerExtension correlatedXynaOrder) {

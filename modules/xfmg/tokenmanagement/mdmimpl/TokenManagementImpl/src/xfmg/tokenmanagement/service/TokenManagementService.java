@@ -79,17 +79,17 @@ public final class TokenManagementService {
   public TokenClientRegistrationResult registerOrUpdateClient(TokenClientDefinition definition) {
     validateDefinitionFields(definition);
     ClientDefinitionDocuments documents =
-        jsonValidator.parseClientDefinition(definition.getDetailsSchema(), definition.getEditorHints());
+        jsonValidator.parseClientDefinition(definition.detailsSchema(), definition.editorHints());
     RegisteredClient candidate = new RegisteredClient(definition, documents);
 
     synchronized (registryLock) {
-      RegisteredClient current = registeredClients.get(definition.getClientId());
+      RegisteredClient current = registeredClients.get(definition.clientId());
       if (current != null && sameDefinition(current, candidate)) {
-        return new TokenClientRegistrationResult(definition.getClientId(), Status.REGISTERED);
+        return new TokenClientRegistrationResult(definition.clientId(), Status.REGISTERED);
       }
-      registeredClients.put(definition.getClientId(), candidate);
+      registeredClients.put(definition.clientId(), candidate);
     }
-    return new TokenClientRegistrationResult(definition.getClientId(), Status.REGISTERED);
+    return new TokenClientRegistrationResult(definition.clientId(), Status.REGISTERED);
   }
 
   public TokenClientRegistrationResult unregisterClient(String clientId) {
@@ -104,9 +104,9 @@ public final class TokenManagementService {
     synchronized (registryLock) {
       List<TokenClientDefinition> result = new ArrayList<>();
       for (RegisteredClient client : registeredClients.values()) {
-        result.add(client.definition);
+        result.add(client.definition());
       }
-      result.sort(Comparator.comparing(TokenClientDefinition::getClientId));
+      result.sort(Comparator.comparing(TokenClientDefinition::clientId));
       return Collections.unmodifiableList(result);
     }
   }
@@ -118,7 +118,7 @@ public final class TokenManagementService {
       if (client == null) {
         throw new TokenManagementException(Code.CLIENT_NOT_FOUND, "Token client is not currently registered.");
       }
-      return client.definition;
+      return client.definition();
     }
   }
 
@@ -146,7 +146,7 @@ public final class TokenManagementService {
       if (client == null) {
         throw new TokenManagementException(Code.CLIENT_NOT_FOUND, "Token client is not currently registered.");
       }
-      client.documents.validateDetailsJson(detailsJson);
+      client.documents().validateDetailsJson(detailsJson);
 
       byte[] entropy = new byte[TOKEN_ENTROPY_BYTES];
       secureRandom.nextBytes(entropy);
@@ -212,21 +212,21 @@ public final class TokenManagementService {
   }
 
   private boolean sameDefinition(RegisteredClient left, RegisteredClient right) {
-    TokenClientDefinition a = left.definition;
-    TokenClientDefinition b = right.definition;
-    return a.getClientId().equals(b.getClientId())
-        && a.getDisplayName().equals(b.getDisplayName())
-        && a.getDescription().equals(b.getDescription())
-        && left.documents.sameDocuments(right.documents);
+    TokenClientDefinition a = left.definition();
+    TokenClientDefinition b = right.definition();
+    return a.clientId().equals(b.clientId())
+        && a.displayName().equals(b.displayName())
+        && a.description().equals(b.description())
+        && left.documents().sameDocuments(right.documents());
   }
 
   private void validateDefinitionFields(TokenClientDefinition definition) {
     if (definition == null) {
       throw new TokenManagementException(Code.INVALID_ARGUMENT, "TokenClientDefinition is required.");
     }
-    validateClientId(definition.getClientId());
-    if (definition.getDisplayName() == null || definition.getDisplayName().trim().isEmpty()
-        || definition.getDescription() == null) {
+    validateClientId(definition.clientId());
+    if (definition.displayName() == null || definition.displayName().trim().isEmpty()
+        || definition.description() == null) {
       throw new TokenManagementException(Code.INVALID_ARGUMENT, "displayName and description are required.");
     }
   }
@@ -326,14 +326,6 @@ public final class TokenManagementService {
     }
   }
 
-  private static final class RegisteredClient {
-
-    private final TokenClientDefinition definition;
-    private final ClientDefinitionDocuments documents;
-
-    private RegisteredClient(TokenClientDefinition definition, ClientDefinitionDocuments documents) {
-      this.definition = definition;
-      this.documents = documents;
-    }
+  private record RegisteredClient(TokenClientDefinition definition, ClientDefinitionDocuments documents) {
   }
 }

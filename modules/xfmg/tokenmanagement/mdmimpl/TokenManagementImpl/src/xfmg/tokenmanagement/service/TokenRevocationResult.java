@@ -17,26 +17,10 @@
  */
 package xfmg.tokenmanagement.service;
 
-public final class TokenRevocationResult {
+public record TokenRevocationResult(String tokenId, Status status) {
 
   public enum Status {
     REVOKED,
     ALREADY_REVOKED
-  }
-
-  private final String tokenId;
-  private final Status status;
-
-  public TokenRevocationResult(String tokenId, Status status) {
-    this.tokenId = tokenId;
-    this.status = status;
-  }
-
-  public String getTokenId() {
-    return tokenId;
-  }
-
-  public Status getStatus() {
-    return status;
   }
 }

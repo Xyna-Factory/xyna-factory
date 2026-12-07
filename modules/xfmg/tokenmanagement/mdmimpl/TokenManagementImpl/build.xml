@@ -31,7 +31,12 @@
     <property name="mdm.service.path" value="xfmg.tokenmanagement.TokenManagementService"/>
     <property name="cli.command.java.path" value="xfmg.tokenmanagement.cli"/>
     <property name="cli.command.path" value="xfmg/tokenmanagement.cli"/>
+    <property name="compiler.args" value="-proc:none -Xlint:deprecation" />
 
     <import file="${root.dir}/installation/build/buildService.xml"/>
-
+    <import file="${root.dir}/installation/build/buildTests.xml"/>
+    
+    <target name="test" depends="build">
+       <runTests srcdir="${basedir}" destdir="${basedir}\testresults" />
+    </target>
 </project>

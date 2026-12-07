@@ -17,26 +17,10 @@
  */
 package xfmg.tokenmanagement.service;
 
-public final class TokenClientRegistrationResult {
+public record TokenClientRegistrationResult(String clientId, Status status) {
 
   public enum Status {
     REGISTERED,
     UNREGISTERED
-  }
-
-  private final String clientId;
-  private final Status status;
-
-  public TokenClientRegistrationResult(String clientId, Status status) {
-    this.clientId = clientId;
-    this.status = status;
-  }
-
-  public String getClientId() {
-    return clientId;
-  }
-
-  public Status getStatus() {
-    return status;
   }
 }

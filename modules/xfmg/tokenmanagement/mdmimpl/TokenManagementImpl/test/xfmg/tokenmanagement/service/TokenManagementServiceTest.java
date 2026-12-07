@@ -86,7 +86,7 @@ public class TokenManagementServiceTest {
 
     service.registerOrUpdateClient(
         new TokenClientDefinition("client-a", "Changed", "Description", SCHEMA, null));
-    assertEquals("Changed", service.getRegisteredClient("client-a").getDisplayName());
+    assertEquals("Changed", service.getRegisteredClient("client-a").displayName());
   }
 
   @Test
@@ -99,9 +99,9 @@ public class TokenManagementServiceTest {
 
     IssuedToken issued = service.createToken("client-a", "{\"scope\":1}",
         DateTimeFormatter.ISO_INSTANT.format(now.plusSeconds(60)), "test-user", null, TokenIssuerContext.CLI);
-    assertEquals(TokenRevocationResult.Status.REVOKED, service.revokeToken(issued.tokenId()).getStatus());
+    assertEquals(TokenRevocationResult.Status.REVOKED, service.revokeToken(issued.tokenId()).status());
     assertEquals(TokenRevocationResult.Status.ALREADY_REVOKED,
-        service.revokeToken(issued.tokenId()).getStatus());
+        service.revokeToken(issued.tokenId()).status());
     assertEquals(TokenResolution.Status.INVALID, service.resolveToken("client-a", issued.rawToken()).status());
   }
 
