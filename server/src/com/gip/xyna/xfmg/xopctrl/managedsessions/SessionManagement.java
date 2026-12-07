@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Map.Entry;
-import java.util.Random;
+import java.security.SecureRandom;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -58,6 +58,7 @@ import com.gip.xyna.xfmg.xods.XynaFactoryManagementODS;
 import com.gip.xyna.xfmg.xods.configuration.Configuration;
 import com.gip.xyna.xfmg.xods.configuration.IPropertyChangeListener;
 import com.gip.xyna.xfmg.xods.configuration.XynaProperty;
+import com.gip.xyna.xfmg.xods.configuration.XynaPropertyUtils.UserType;
 import com.gip.xyna.xfmg.xopctrl.managedsessions.ManagedSession.GUI_SESSION_STATE;
 import com.gip.xyna.xfmg.xopctrl.managedsessions.notification.AChangeEvent;
 import com.gip.xyna.xfmg.xopctrl.managedsessions.notification.AChangeNotificationListener;
@@ -103,15 +104,15 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
   /*
    * ACHTUNG: bei änderungen auch in der dokumentation anpassen
    */
-  public final static Long DEFAULT_GUI_SESSION_TIMEOUT_SECONDS = new Long(15 * 60);
-  public final static Long DEFAULT_SESSION_DELETION_INTERVAL = new Long(30 * 60);
+  public final static Long DEFAULT_GUI_SESSION_TIMEOUT_SECONDS = 15L * 60L;
+  public final static Long DEFAULT_SESSION_DELETION_INTERVAL = 30L * 60L;
 
   private volatile boolean isShuttingDown = false;
 
   private PreparedQuery<ManagedSession> selectTimedoutSessions;
   private SessionDeletionRunnable deletionRunnable;
 
-  private final Random random;
+  private final SecureRandom random;
 
   private final AtomicLong changeNotificationListenerIdGenerator = new AtomicLong(1);
   private final Map<String, Map<Long, AChangeNotificationListener>> changeNotificationListeners =
@@ -135,7 +136,7 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
   public SessionManagement() throws XynaException {
 
     super();
-    random = new Random();
+    random = new SecureRandom();
 
   }
 
@@ -165,8 +166,8 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
       after(DependencyRegister.class, XynaProperty.class).
       execAsync(new Runnable() { public void run() {
         
-        XynaProperty.GUI_SESSION_TIMEOUT_SECONDS.registerDependency(DEFAULT_NAME);
-        XynaProperty.GUI_SESSION_DELETION_INTERVAL.registerDependency(DEFAULT_NAME);
+        XynaProperty.GUI_SESSION_TIMEOUT_SECONDS.registerDependency(UserType.XynaFactory, DEFAULT_NAME);
+        XynaProperty.GUI_SESSION_DELETION_INTERVAL.registerDependency(UserType.XynaFactory, DEFAULT_NAME);
         
         sessionTimeout = getSessionTimeout();
         deletionInterval = getDeletionInterval();
@@ -796,21 +797,11 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
    */
   private String getRandomSessionIdString() {
     StringBuilder temp = new StringBuilder();
-    StringBuilder idBuffer = new StringBuilder();
-    //36.15 | 36: random int ; 15 SystemTime with leading zeros 
-    for (int i = 0; i < 36; i++) {
+    for (int i = 0; i < 37; i++) {
        int randomNumber = random.nextInt(10); // creates a Number between 0 and 9
        temp.append(randomNumber);
     }
-    idBuffer.append(temp.toString());
-    idBuffer.append(".");
-    temp = new StringBuilder();
-    temp.append(System.currentTimeMillis());
-    while (temp.length() < 15) {
-      temp.insert(0, "0");
-    }
-    idBuffer.append(temp.toString());
-    return idBuffer.toString();
+    return temp.toString();
   }
 
 

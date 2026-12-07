@@ -61,7 +61,6 @@ import com.gip.xyna.xnwh.persistence.ODSImpl;
 import com.gip.xyna.xnwh.persistence.Parameter;
 import com.gip.xyna.xnwh.persistence.PersistenceLayerException;
 import com.gip.xyna.xnwh.persistence.PreparedQuery;
-import com.gip.xyna.xnwh.persistence.PreparedQueryCache;
 import com.gip.xyna.xnwh.persistence.Query;
 import com.gip.xyna.xnwh.persistence.ResultSetReader;
 import com.gip.xyna.xprc.XynaOrderServerExtension;
@@ -102,8 +101,6 @@ public class OrderAbortionManagement extends FunctionGroup
   private RMIClusterProvider rmiClusterInstance = null;
   private long clusteredOrderAbortionManagementInterfaceID = 0;
   private ClusterState currentState;
-
-  private static PreparedQueryCache cache = new PreparedQueryCache();
 
 
   private ClusterStateChangeHandler clusterStateChangeHandler = new ClusterStateChangeHandler() {
@@ -357,7 +354,7 @@ public class OrderAbortionManagement extends FunctionGroup
         Collections.sort(family, new Comparator<OrderInstanceDetails>() {
 
           public int compare(OrderInstanceDetails o1, OrderInstanceDetails o2) {
-            return new Long(o1.getLastUpdate()).compareTo(o2.getLastUpdate());
+            return Long.valueOf(o1.getLastUpdate()).compareTo(o2.getLastUpdate());
           }
 
         });

@@ -36,7 +36,7 @@ public class ModifytimecontrolledorderImpl extends XynaCommandImplementation<Mod
   public void execute(OutputStream statusOutputStream, Modifytimecontrolledorder payload) throws XynaException {
     Long id = null;
     try {
-      id = new Long(payload.getId());
+      id = Long.valueOf(payload.getId());
     }
     catch (NumberFormatException e) {
       writeLineToCommandLine(statusOutputStream, "Unparsable ID: " + payload.getId() + ", must be Long.");
@@ -72,7 +72,7 @@ public class ModifytimecontrolledorderImpl extends XynaCommandImplementation<Mod
 
     if (payload.getFirstExecutionTime() != null) {
       try {
-        firstStartupTime = new Long(payload.getFirstExecutionTime());
+        firstStartupTime = Long.valueOf(payload.getFirstExecutionTime());
       } catch (NumberFormatException e) {
         try {
           firstStartupTime = CronLikeOrderCreationParameter.parseDate(payload.getFirstExecutionTime(), timeZone);
