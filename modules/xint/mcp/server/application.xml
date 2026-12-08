@@ -15,7 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
---><Application applicationName="McpServer" factoryVersion="" versionName="1.0.1" xmlVersion="1.1">
+--><Application applicationName="McpServer" factoryVersion="" versionName="1.1.2" xmlVersion="1.1">
   <ApplicationInfo>
     <Description Lang="DE">Model Context Protocol Server</Description>
     <Description Lang="EN">Model context protocol server</Description>
@@ -28,6 +28,14 @@
         <ApplicationName>ModelContextProtocol</ApplicationName>
         <VersionName>1.0.0</VersionName>
       </RuntimeContextRequirement>
+      <RuntimeContextRequirement>
+        <ApplicationName>TokenManagement</ApplicationName>
+        <VersionName>1.0.1</VersionName>
+      </RuntimeContextRequirement>
+      <RuntimeContextRequirement>
+        <ApplicationName>Json</ApplicationName>
+        <VersionName>1.5.7</VersionName>
+      </RuntimeContextRequirement>
     </RuntimeContextRequirements>
   </ApplicationInfo>
   <Filters>
@@ -36,7 +44,7 @@
       <JarFiles>McpServerFilter/McpServerFilter.jar:</JarFiles>
       <FqFilterClassname>com.gip.xyna.xact.filter.McpServerFilter</FqFilterClassname>
       <TriggerName>Http</TriggerName>
-      <SharedLibs/>
+      <SharedLibs>Jackson:</SharedLibs>
     </Filter>
   </Filters>
   <FilterInstances>

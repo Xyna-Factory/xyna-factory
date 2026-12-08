@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ * Copyright 2026 Xyna GmbH, Germany
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *  http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+-->
+<XynaCommandLineCommand>
+  <CommandDefinition Groups="Token Management" Name="createtoken" Description="Create a token for a registered client" />
+  <Argument Name="clientid" Description="Registered client ID; use listtokenclients to discover available permission entries" />
+  <Argument Name="permissions" Description="Permission entries: all; grant:&lt;name&gt;; or rule:&lt;condition&gt;. Use listtokenclients to see client-defined grants. Each entry creates an OR rule. Detailed conditions: always(), exists('/pointer'), eq('/pointer', &lt;JSON value&gt;), in('/pointer', &lt;JSON array&gt;), all(&lt;condition&gt;,...), any(&lt;condition&gt;,...). Example: rule:all(eq('/method','tools/call'),eq('/params/name','cli-execute')). Quote each complete rule entry in the shell. Use -detailsJson only for clients without the json-request-rules/v1 editor." MultipleValues="true" Optional="true" />
+  <Argument Name="detailsJson" Description="Raw JSON object fallback for clients with a different policy format; normally use -permissions instead" Optional="true" />
+  <Argument Name="expiresAtUtc" Description="Token expiry as an ISO 8601 UTC timestamp, for example 2027-01-01T00:00:00Z" />
+  <Argument Name="ownerName" Description="Existing Xyna username of the intended token owner" />
+  <Argument Name="purpose" Description="Non-secret description of the token's purpose (up to 255 characters)" Optional="true" />
+</XynaCommandLineCommand>
