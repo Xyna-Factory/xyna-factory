@@ -35,15 +35,28 @@ public interface SharedResourceSynchronizer {
   public void stop();
 
 
+  /**
+   * Stores each instance using its explicit version and the definition's version-aware serializer.
+   */
   public <T> SharedResourceRequestResult<T> create(SharedResourceDefinition<T> resource, List<SharedResourceInstance<T>> data);
 
 
+  /**
+   * Returns instances with their stored versions, using the version-aware deserializer.
+   * Unsupported or corrupt versions must fail the request.
+   */
   public <T> SharedResourceRequestResult<T> read(SharedResourceDefinition<T> resource, List<String> ids);
 
 
+  /**
+   * Reads all instances with the same version guarantees as {@link #read}.
+   */
   public <T> SharedResourceRequestResult<T> readAll(SharedResourceDefinition<T> resource);
 
 
+  /**
+   * Supplies the stored version to the callback and writes the returned instance's explicit version.
+   */
   public <T> SharedResourceRequestResult<T> update(SharedResourceDefinition<T> resource, List<String> ids,
                                                    Function<SharedResourceInstance<T>, SharedResourceInstance<T>> update);
 

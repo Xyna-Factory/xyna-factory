@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -67,7 +68,7 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
   private static final Exception NO_CONNECTION_AVAILABLE_EXCEPTION = new RuntimeException("No connection available");
   private static final Exception UPDATE_INTERRUPTED_EXCEPTION = new RuntimeException("Update method returned null");
   private static final Exception UPDATE_MODIFIED_ID_EXCEPTION = new RuntimeException("Update modified instance id");
-  private static final String INSERT_VALUE_PLACEHOLDER = "(?, ?, ?, ?),\n";
+  private static final String INSERT_VALUE_PLACEHOLDER = "(?, ?, ?, ?, ?),\n";
   private static final String DESC_FORMAT = "SQLSharedResourceSynchronizer - %s - %s - Connections[idle/configured/missing]: %d/%d/%d";
   static final Duration DEFAULT_VALIDATION_IDLE_THRESHOLD = Duration.valueOf("60 s");
 
@@ -161,13 +162,13 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
       throw new IllegalArgumentException("Connection validation idle threshold must not be negative");
     }
     CREATE_TABLE_STATEMENT = String
-        .format("CREATE TABLE IF NOT EXISTS %s (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, sr_created BIGINT NULL, sr_data {{BINTYPE}} NULL DEFAULT NULL, PRIMARY KEY (sr_path, sr_id))",
+        .format("CREATE TABLE IF NOT EXISTS %s (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, sr_created BIGINT NULL, sr_data {{BINTYPE}} NULL DEFAULT NULL, sr_version {{VERSIONCOLUMN}}, PRIMARY KEY (sr_path, sr_id))",
                 tableName);
     DELETE_TEMPLATE = String.format("DELETE FROM %s WHERE sr_id IN (", tableName);
-    INSERT_TEMPLATE = String.format("INSERT INTO %s (sr_path, sr_id, sr_created, sr_data) VALUES\n", tableName);
-    SELECT_TEMPLATE = String.format("SELECT * FROM %s WHERE sr_path = ? AND sr_id IN (", tableName);
-    SELECT_ALL_TEMPLATE = String.format("SELECT * FROM %s WHERE sr_path = ?", tableName);
-    UPDATE_STATEMENT = String.format("UPDATE %s SET sr_data = ?, sr_created = ? WHERE sr_path = ? AND sr_id = ?", tableName);
+    INSERT_TEMPLATE = String.format("INSERT INTO %s (sr_path, sr_id, sr_created, sr_data, sr_version) VALUES\n", tableName);
+    SELECT_TEMPLATE = String.format("SELECT sr_path, sr_id, sr_created, sr_data, sr_version FROM %s WHERE sr_path = ? AND sr_id IN (", tableName);
+    SELECT_ALL_TEMPLATE = String.format("SELECT sr_path, sr_id, sr_created, sr_data, sr_version FROM %s WHERE sr_path = ?", tableName);
+    UPDATE_STATEMENT = String.format("UPDATE %s SET sr_data = ?, sr_created = ?, sr_version = ? WHERE sr_path = ? AND sr_id = ?", tableName);
 
     this.tableName = tableName;
     this.url = url;
@@ -199,6 +200,7 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
         return;
       }
     }
+    boolean started = false;
     try {
       DBConnectionDataBuilder cdb = DBConnectionData.newDBConnectionData();
       cdb.user(username);
@@ -208,14 +210,11 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
       cdb.connectTimeoutInSeconds((int) connectionTimeout.getDuration(TimeUnit.SECONDS));
       cdb.autoCommit(true);
       connectionData = cdb.build();
-      String btype = connectionData.getType() == Type.POSTGRESQL ? "BYTEA" : "MEDIUMBLOB";
-      String createTableStatement = CREATE_TABLE_STATEMENT.replace("{{BINTYPE}}", btype);
       try (Connection c = connectionData.createConnection()) {
-        try (PreparedStatement stmt = c.prepareStatement(createTableStatement)) {
-          stmt.execute();
-        }
+        ensureTable(c);
       } catch (Exception e) {
         logger.error("Error during table check", e);
+        throw new IllegalStateException("Could not initialize shared resource table " + tableName, e);
       }
 
       Set<Connection> createdConnections = new HashSet<>();
@@ -235,8 +234,52 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
       synchronized (allConnections) {
         allConnections.addAll(createdConnections);
       }
+      started = true;
     } finally {
-      state.set(State.running);
+      state.set(started ? State.running : State.stopped);
+    }
+  }
+
+
+  void ensureTable(Connection connection) throws SQLException {
+    boolean postgres = connectionData.getType() == Type.POSTGRESQL;
+    String versionType = postgres ? "SMALLINT" : "TINYINT";
+    String versionConstraint = postgres ? " CHECK (sr_version BETWEEN -128 AND 127)" : "";
+    String versionColumn = versionType + " NOT NULL DEFAULT 0" + versionConstraint;
+    String createTableStatement = CREATE_TABLE_STATEMENT.replace("{{BINTYPE}}", postgres ? "BYTEA" : "MEDIUMBLOB")
+        .replace("{{VERSIONCOLUMN}}", versionColumn);
+    try (PreparedStatement statement = connection.prepareStatement(createTableStatement)) {
+      statement.execute();
+    }
+    if (!hasVersionColumn(connection)) {
+      String alter = "ALTER TABLE " + tableName + " ADD COLUMN sr_version " + versionColumn;
+      try (PreparedStatement statement = connection.prepareStatement(alter)) {
+        statement.execute();
+      } catch (SQLException e) {
+        // Another factory may have added the column after our check.
+        try {
+          if (hasVersionColumn(connection)) {
+            return;
+          }
+        } catch (SQLException checkException) {
+          e.addSuppressed(checkException);
+        }
+        throw e;
+      }
+    }
+  }
+
+
+  private boolean hasVersionColumn(Connection connection) throws SQLException {
+    try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM " + tableName + " WHERE 1 = 0");
+        ResultSet resultSet = statement.executeQuery()) {
+      ResultSetMetaData metadata = resultSet.getMetaData();
+      for (int i = 1; i <= metadata.getColumnCount(); i++) {
+        if ("sr_version".equalsIgnoreCase(metadata.getColumnName(i))) {
+          return true;
+        }
+      }
+      return false;
     }
   }
 
@@ -385,19 +428,21 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     Parameter result = new Parameter();
     for (int i = 0; i < data.size(); i++) {
       SharedResourceInstance<T> instance = data.get(i);
-      byte[] serializedData = resource.serialize(instance.getValue());
+      byte[] serializedData = resource.serialize(instance.getValue(), instance.getVersion());
       ByteArrayOutputStream stream = new ByteArrayOutputStream(serializedData.length);
       stream.write(serializedData);
       stream.flush();
       if (blobFirst) {
         result.addParameter(new BLOB(stream));
         result.addParameter(instance.getCreated());
+        result.addParameter((int) instance.getVersion());
       }
       result.addParameter(resource.getPath());
       result.addParameter(instance.getId());
       if (!blobFirst) {
         result.addParameter(instance.getCreated());
         result.addParameter(new BLOB(stream));
+        result.addParameter((int) instance.getVersion());
       }
     }
     return result;
@@ -502,16 +547,17 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     String parameter = "?, ".repeat(ids.size());
     parameter = parameter.substring(0, parameter.length() - 2); //remove final ", "
     String sql = String.format("%s%s) %s", SELECT_TEMPLATE, parameter, forUpdate ? "FOR UPDATE" : "");
-    PreparedStatement ps = con.prepareStatement(sql);
-    Parameter params = new Parameter(resource.getPath());
-    for (String id : ids) {
-      params.addParameter(id);
-    }
-    params.addParameterTo(ps);
-    ps.setQueryTimeout(queryTimeoutSeconds);
-    try (ResultSet rs = ps.executeQuery()) {
-      while (rs.next()) {
-        resources.add(readFromResultSet(resource, rs));
+    try (PreparedStatement ps = con.prepareStatement(sql)) {
+      Parameter params = new Parameter(resource.getPath());
+      for (String id : ids) {
+        params.addParameter(id);
+      }
+      params.addParameterTo(ps);
+      ps.setQueryTimeout(queryTimeoutSeconds);
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          resources.add(readFromResultSet(resource, rs));
+        }
       }
     }
     return resources;
@@ -544,10 +590,14 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
 
 
   private <T> SharedResourceInstance<T> readFromResultSet(SharedResourceDefinition<T> resource, ResultSet rs) throws SQLException {
-    String id = rs.getString(2);
-    Long created = rs.getLong(3);
-    byte[] data = rs.getBytes(4);
-    SharedResourceInstance<T> instance = resource.deserialize(data, id, created);
+    String id = rs.getString("sr_id");
+    Long created = rs.getLong("sr_created");
+    byte[] data = rs.getBytes("sr_data");
+    int version = rs.getInt("sr_version");
+    if (rs.wasNull() || version < Byte.MIN_VALUE || version > Byte.MAX_VALUE) {
+      throw new SQLException("Invalid shared resource version for " + resource.getPath() + "/" + id);
+    }
+    SharedResourceInstance<T> instance = resource.deserialize(data, id, created, (byte) version);
     return instance;
   }
 
@@ -558,12 +608,11 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     if (ids == null || ids.isEmpty()) {
       return new SharedResourceRequestResult<T>(true, null, null);
     }
-    Connection con = getConnection();
-    if (con == null) {
-      return new SharedResourceRequestResult<T>(false, NO_CONNECTION_AVAILABLE_EXCEPTION, null);
-    }
-
     for (int i = 0; i < concurrentModificationRetries; i++) {
+      Connection con = getConnection();
+      if (con == null) {
+        return new SharedResourceRequestResult<T>(false, NO_CONNECTION_AVAILABLE_EXCEPTION, null);
+      }
       SharedResourceRequestResult<T> result = updateInternal(resource, ids, update, con);
       if (!result.isSuccess() && result.getException() instanceof XNWH_SharedResourceConcurrentUpdateException) {
         if (logger.isDebugEnabled()) {
@@ -652,6 +701,7 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     Connection result = con;
     try {
       con.rollback();
+      con.setAutoCommit(true);
       if (logger.isDebugEnabled()) {
         logger.debug("Successfully rolled back connection " + con);
       }

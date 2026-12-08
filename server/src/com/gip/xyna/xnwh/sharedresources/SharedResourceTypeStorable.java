@@ -36,6 +36,8 @@ public class SharedResourceTypeStorable extends Storable<SharedResourceTypeStora
 
   public static final String COL_SHARED_RESOURCE_TYPE_IDENTIFIER = "sharedresourcetypeidentifier";
   public static final String COL_SYNCHRONIZER_INSTANCE_IDENTIFIER = "synchronizerinstanceidentifier";
+  public static final String COL_COMPATIBILITY_MODE = "compatibilitymode";
+  public static final String COL_COMPATIBILITY_MODE_ENV = "compatibilitymodeenv";
 
   private static final long serialVersionUID = 1L;
 
@@ -43,6 +45,10 @@ public class SharedResourceTypeStorable extends Storable<SharedResourceTypeStora
   private String sharedResourceTypeIdentifier;
   @Column(name = COL_SYNCHRONIZER_INSTANCE_IDENTIFIER)
   private String synchronizerInstanceIdentifier;
+  @Column(name = COL_COMPATIBILITY_MODE)
+  private Boolean compatibilityMode;
+  @Column(name = COL_COMPATIBILITY_MODE_ENV)
+  private String compatibilityModeEnv;
 
 
   private static SharedResourceTypeStorableReader reader = new SharedResourceTypeStorableReader();
@@ -53,8 +59,15 @@ public class SharedResourceTypeStorable extends Storable<SharedResourceTypeStora
 
 
   public SharedResourceTypeStorable(String sharedResourceTypeIdentifier, String synchronizerInstanceIdentifier) {
+    this(sharedResourceTypeIdentifier, synchronizerInstanceIdentifier, true);
+  }
+
+
+  public SharedResourceTypeStorable(String sharedResourceTypeIdentifier, String synchronizerInstanceIdentifier,
+                                    boolean compatibilityMode) {
     this.sharedResourceTypeIdentifier = sharedResourceTypeIdentifier;
     this.synchronizerInstanceIdentifier = synchronizerInstanceIdentifier;
+    this.compatibilityMode = compatibilityMode;
   }
 
 
@@ -71,6 +84,11 @@ public class SharedResourceTypeStorable extends Storable<SharedResourceTypeStora
       SharedResourceTypeStorable result = new SharedResourceTypeStorable();
       result.sharedResourceTypeIdentifier = rs.getString(COL_SHARED_RESOURCE_TYPE_IDENTIFIER);
       result.synchronizerInstanceIdentifier = rs.getString(COL_SYNCHRONIZER_INSTANCE_IDENTIFIER);
+      result.compatibilityMode = rs.getBoolean(COL_COMPATIBILITY_MODE);
+      if (rs.wasNull()) {
+        result.compatibilityMode = null;
+      }
+      result.compatibilityModeEnv = rs.getString(COL_COMPATIBILITY_MODE_ENV);
       return result;
     }
 
@@ -88,6 +106,8 @@ public class SharedResourceTypeStorable extends Storable<SharedResourceTypeStora
     SharedResourceTypeStorable cast = data;
     sharedResourceTypeIdentifier = cast.sharedResourceTypeIdentifier;
     synchronizerInstanceIdentifier = cast.synchronizerInstanceIdentifier;
+    compatibilityMode = cast.compatibilityMode;
+    compatibilityModeEnv = cast.compatibilityModeEnv;
   }
 
 
@@ -108,6 +128,26 @@ public class SharedResourceTypeStorable extends Storable<SharedResourceTypeStora
 
   public void setSynchronizerInstanceIdentifier(String synchronizerInstanceIdentifier) {
     this.synchronizerInstanceIdentifier = synchronizerInstanceIdentifier;
+  }
+
+
+  public boolean isCompatibilityModeEnabled() {
+    // Missing values from older configurations must keep previous-format writes enabled.
+    return compatibilityMode == null || compatibilityMode;
+  }
+
+
+  public void setCompatibilityModeEnabled(boolean compatibilityMode) {
+    this.compatibilityMode = compatibilityMode;
+  }
+
+  public String getCompatibilityModeEnv() {
+    return compatibilityModeEnv;
+  }
+
+
+  public void setCompatibilityModeEnv(String compatibilityModeEnv) {
+    this.compatibilityModeEnv = compatibilityModeEnv;
   }
 
 }

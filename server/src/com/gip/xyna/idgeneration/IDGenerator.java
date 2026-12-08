@@ -148,7 +148,7 @@ public class IDGenerator extends FunctionGroup {
       throw new RuntimeException(e);
     }
     SharedResourceManagement sharedResourceManagement = XynaFactory.getInstance().getXynaNetworkWarehouse().getSharedResourceManagement();
-    sharedResourceManagement.addSharedResource(XYNA_IDGENERATION_SR, changeListener);
+    sharedResourceManagement.addSharedResource(IdGenerationAlgorithmUsingBlocksAndSharedResources.resource, changeListener);
     if (sharedResourceManagement.hasConfiguredSynchronizer(XYNA_IDGENERATION_SR)) {
       logger.info("Using IdGenerationAlgorithmUsingBlocksAndSharedResources for ID generation.");
       idGenerationAlgorithm = new IdGenerationAlgorithmUsingBlocksAndSharedResources();

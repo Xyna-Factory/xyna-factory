@@ -81,7 +81,7 @@ public class OrderBackupManagement extends Section {
 
   private void startPersistedOrders() {
     SharedResourceManagement srm = XynaFactory.getInstance().getXynaNetworkWarehouse().getSharedResourceManagement();
-    srm.addSharedResource(XYNA_ORDERBACKUP_SR, listener);
+    srm.addSharedResource(OrderBackupSharedResourceProcessing.XYNA_ORDER_BACKUP_SR_DEF, listener);
     sharedResourceConfigured = srm.hasConfiguredSynchronizer(XYNA_ORDERBACKUP_SR);
     if (sharedResourceConfigured) {
       enableSharedResourceManagement();
