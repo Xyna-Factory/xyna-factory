@@ -31,8 +31,28 @@
 
     <property name="trigger.name" value="Http" />
     <property name="filter.name" value="McpServerFilter" />
+    <property name="deploy.sharedlibs" value="Jackson" />
+
+    <pathconvert targetos="unix" property="deploy.jars" pathsep=" ">
+        <path>
+            <pathelement location="./lib/${mdm.xml.name}.jar" />
+            <fileset dir="${basedir}/lib">
+                <include name="*.jar" />
+                <exclude name="jackson-core-*.jar" />
+                <exclude name="jackson-databind-*.jar" />
+                <exclude name="jackson-annotations-*.jar" />
+            </fileset>
+        </path>
+        <map from="${basedir}/lib" to="${revision.dir}/saved/filter/${mdm.xml.name}" />
+    </pathconvert>
 
     <target name="prepareLibs" description="Prepare Libs">
+        <delete>
+            <fileset dir="${base.lib.dir}" includes="jackson-core-*.jar,jackson-databind-*.jar,jackson-annotations-*.jar" />
+        </delete>
+        <ant antfile="build.xml" target="build" inheritAll="false" dir="${root.dir}/modules/xfmg/json/sharedlib/Jackson">
+            <property name="target.dir" value="${basedir}/lib/xyna" />
+        </ant>
         <ant antfile="build.xml" target="build" inheritAll="false" dir="${root.dir}/modules/xact/http/triggerimpl/HTTPTrigger">
             <property name="target.dir" value="${basedir}/lib/xyna" />
         </ant>

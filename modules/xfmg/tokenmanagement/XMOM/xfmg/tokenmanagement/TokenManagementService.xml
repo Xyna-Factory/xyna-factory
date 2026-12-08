@@ -21,9 +21,7 @@
     <IsServiceGroupOnly>true</IsServiceGroupOnly>
   </Meta>
   <Libraries>TokenManagementServiceImpl.jar</Libraries>
-  <Libraries>jackson-core-2.22.4.jar</Libraries>
-  <Libraries>jackson-databind-2.22.4.jar</Libraries>
-  <Libraries>jackson-annotations-2.22.jar</Libraries>
+  <SharedLibraries>Jackson</SharedLibraries>
   <Service Label="Token Management" TypeName="TokenManagement">
     <Operation IsStatic="true" Label="Resolve Token" Name="resolveToken">
       <Input>

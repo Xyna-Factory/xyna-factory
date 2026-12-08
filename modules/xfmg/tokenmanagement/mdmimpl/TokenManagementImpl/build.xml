@@ -33,6 +33,16 @@
     <property name="cli.command.path" value="xfmg/tokenmanagement.cli"/>
     <property name="compiler.args" value="-proc:none -Xlint:deprecation" />
 
+    <target name="prepareLibs" description="Prepare Libs">
+        <delete>
+            <fileset dir="${base.lib.dir}" includes="jackson-core-*.jar,jackson-databind-*.jar,jackson-annotations-*.jar" />
+            <fileset dir="${target.dir}" includes="jackson-core-*.jar,jackson-databind-*.jar,jackson-annotations-*.jar" erroronmissingdir="false" />
+        </delete>
+        <ant antfile="build.xml" target="build" inheritAll="false" dir="${root.dir}/modules/xfmg/json/sharedlib/Jackson">
+            <property name="target.dir" value="${basedir}/lib/xyna" />
+        </ant>
+    </target>
+
     <import file="${root.dir}/installation/build/buildService.xml"/>
     <import file="${root.dir}/installation/build/buildTests.xml"/>
     

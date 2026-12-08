@@ -16,14 +16,14 @@
  * limitations under the License.
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 -->
-<Application applicationName="TokenManagement" comment="" factoryVersion="" versionName="1.0.0" xmlVersion="1.1">
+<Application applicationName="TokenManagement" comment="" factoryVersion="" versionName="1.0.1" xmlVersion="1.1">
   <ApplicationInfo>
     <Description Lang="DE">Workflows zum Registrieren und Verwalten von Token-Clients, Erstellen und Auflösen von Tokens, Abrufen von Token-Informationen und Widerrufen von Tokens.</Description>
     <Description Lang="EN">Provides workflows to register and manage token clients, create and resolve tokens, retrieve token information, and revoke tokens.</Description>
     <RuntimeContextRequirements>
       <RuntimeContextRequirement>
         <ApplicationName>Json</ApplicationName>
-        <VersionName>1.5.6</VersionName>
+        <VersionName>1.5.7</VersionName>
       </RuntimeContextRequirement>
     </RuntimeContextRequirements>
   </ApplicationInfo>
