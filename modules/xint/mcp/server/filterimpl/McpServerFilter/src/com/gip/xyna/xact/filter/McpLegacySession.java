@@ -26,16 +26,22 @@ public class McpLegacySession {
   private String clientInfoName;
   private String clientInfoVersion;
   private String protocolVersion;
+  private final String ownerTokenId;
 
 
-  public McpLegacySession(String sessionId, boolean initialized, String clientInfoName, String clientInfoVersion, String protocolVersion) {
+  public McpLegacySession(String sessionId, boolean initialized, String clientInfoName, String clientInfoVersion,
+                          String protocolVersion, String ownerTokenId) {
     this.sessionId = sessionId;
     this.initialized = initialized;
     this.clientInfoName = clientInfoName;
     this.clientInfoVersion = clientInfoVersion;
     this.protocolVersion = protocolVersion;
+    this.ownerTokenId = ownerTokenId;
   }
 
+  public boolean isOwnedBy(String tokenId) {
+    return java.util.Objects.equals(ownerTokenId, tokenId);
+  }
 
   public String getSessionId() {
     return sessionId;
