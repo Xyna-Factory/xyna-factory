@@ -515,8 +515,6 @@ public class H5XdevFilter extends ConnectionFilter<HTTPTriggerConnection> {
 
       // FIXME URLPath returns different PathLength if a trailing '/' is present...path-lengths a regularly checked by commands
       url = URLPath.parseURLPath(tc);
-
-      tc.readPayload();
     } catch (InterruptedException e) {
       Utils.logError("Could not read request", e);
       DefaultFilterActionInstance dfai = new DefaultFilterActionInstance();
@@ -531,6 +529,7 @@ public class H5XdevFilter extends ConnectionFilter<HTTPTriggerConnection> {
     try {
       for (FilterAction fa : allFilterActions) {
         if (matchAction(fa, url, tc.getMethodEnum())) {
+          tc.readPayload();
           if (fa instanceof ConfigurableFilterAction) {
             filterActionInstance = ((ConfigurableFilterAction) fa).actWithConfig(url, tc, config);
           } else {
