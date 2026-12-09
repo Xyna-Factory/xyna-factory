@@ -45,8 +45,8 @@ public class SharedResourcePortalTest extends TestCase {
       }
     });
     synchronizer = new MemorySynchronizer();
-    definition = new VersionedSharedResourceDefinition<>((byte) 2, format("test", "previous:", false),
-                                                       (byte) 3, format("test", "current:", true));
+    definition = new VersionedSharedResourceDefinition<>((byte) 2, format("test", "previous:", false, (byte) 2),
+                                                       (byte) 3, format("test", "current:", true, (byte) 3));
     portal.configureSharedResource("test", synchronizer, portal.isCompatibilityModeEnabled("test"));
   }
 
@@ -77,7 +77,7 @@ public class SharedResourcePortalTest extends TestCase {
 
   public void testCompatibilityModeIsIndependentPerResourceType() {
     VersionedSharedResourceDefinition<String> other = new VersionedSharedResourceDefinition<>(
-        (byte) 2, format("other", "previous:", false), (byte) 3, format("other", "current:", true));
+        (byte) 2, format("other", "previous:", false, (byte) 2), (byte) 3, format("other", "current:", true, (byte) 3));
     portal.configureSharedResource("other", synchronizer, false);
 
     assertSuccess(portal.create(definition, Arrays.asList(new SharedResourceInstance<>("id", 42L, "value"))));
@@ -150,7 +150,7 @@ public class SharedResourcePortalTest extends TestCase {
   }
 
   public void testUnversionedDefinitionsAreUnaffectedByEitherMode() {
-    SharedResourceDefinition<String> unversioned = format("test", "legacy:", true);
+    SharedResourceDefinition<String> unversioned = format("test", "legacy:", true, (byte) 0);
     for (boolean mode : new boolean[] { true, false }) {
       portal.configureSharedResource("test", synchronizer, mode);
       assertSuccess(portal.create(unversioned, Arrays.asList(new SharedResourceInstance<>("id", 42L, "value"))));
@@ -249,21 +249,23 @@ public class SharedResourcePortalTest extends TestCase {
     assertTrue(String.valueOf(result.getException()), result.isSuccess());
   }
 
-  private SharedResourceDefinition<String> format(String path, String prefix, boolean supportsExtra) {
+  private SharedResourceDefinition<String> format(String path, String prefix, boolean supportsExtra, byte expectedVersion) {
     return new SharedResourceDefinition<String>(path) {
-      public byte[] serialize(String value) {
+      public byte[] serialize(String value, byte version) {
+        assertEquals(expectedVersion, version);
         if (!supportsExtra && value.contains("extra")) {
           throw new IllegalArgumentException("Previous format cannot represent extra fields");
         }
         return (prefix + value).getBytes(StandardCharsets.UTF_8);
       }
 
-      public SharedResourceInstance<String> deserialize(byte[] data, String id, Long created) {
+      public SharedResourceInstance<String> deserialize(byte[] data, String id, Long created, byte version) {
+        assertEquals(expectedVersion, version);
         String text = new String(data, StandardCharsets.UTF_8);
         if (!text.startsWith(prefix)) {
           throw new IllegalArgumentException("Wrong format");
         }
-        return new SharedResourceInstance<>(id, created, text.substring(prefix.length()));
+        return new SharedResourceInstance<>(id, created, text.substring(prefix.length()), version);
       }
     };
   }

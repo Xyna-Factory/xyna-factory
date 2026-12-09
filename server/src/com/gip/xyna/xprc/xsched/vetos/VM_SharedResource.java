@@ -76,7 +76,8 @@ import com.gip.xyna.xprc.xsched.vetos.VM_Cache.VetoFilter;
 public class VM_SharedResource implements VetoManagementInterface {
 
   public static final SharedResourceDefinition<SharedResourceVeto> XYNA_VETO_SR_DEF =
-      new KryoSerializedSharedResourceDefinition<>(VetoManagement.XYNA_VETO_SR, SharedResourceVeto.class, ArrayList.class);
+      new KryoSerializedSharedResourceDefinition<>(VetoManagement.XYNA_VETO_SR, SharedResourceInstance.LEGACY_VERSION,
+                                                   SharedResourceVeto.class, ArrayList.class);
   private static final Logger logger = CentralFactoryLogging.getLogger(VM_SharedResource.class);
   static final XynaPropertyDuration KNOWN_STATES_MAX_AGE =
       new XynaPropertyDuration("xprc.xsched.vetos.sharedresource.knownStatesMaxAge", "1 s", TimeUnit.MILLISECONDS)

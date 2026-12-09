@@ -36,9 +36,11 @@ import java.util.concurrent.TimeUnit;
 import com.gip.xyna.utils.db.DBConnectionData;
 import com.gip.xyna.utils.db.DBConnectionData.Type;
 import com.gip.xyna.utils.timing.Duration;
+import com.gip.xyna.xnwh.sharedresources.KryoSerializedSharedResourceDefinition;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceDefinition;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceInstance;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceRequestResult;
+import com.gip.xyna.xnwh.sharedresources.VersionedSharedResourceDefinition;
 
 import junit.framework.TestCase;
 
@@ -315,6 +317,25 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
     assertTrue(connection.writes.isEmpty());
   }
 
+  public void testMismatchedKryoConfigurationReportsVersionDetails() throws Exception {
+    SharedResourceDefinition<String> definition = new VersionedSharedResourceDefinition<>(
+        (byte) 0, new KryoSerializedSharedResourceDefinition<>("test", (byte) 0, String.class),
+        (byte) 1, new KryoSerializedSharedResourceDefinition<>("test", (byte) 2, String.class));
+    TestConnection connection = new TestConnection(true, false);
+    connection.rows.add(row("id", 1, "data"));
+    addIdle(connection.proxy);
+
+    SharedResourceRequestResult<String> read = synchronizer.readAll(definition);
+    SharedResourceRequestResult<String> create = synchronizer.create(definition,
+        Arrays.asList(new SharedResourceInstance<>("id", 10L, "data", (byte) 1)));
+    String message = "Kryo shared resource definition for test is configured for version 2 but was called with version 1";
+    assertFalse(read.isSuccess());
+    assertEquals(message, read.getException().getMessage());
+    assertFalse(create.isSuccess());
+    assertEquals(message, create.getException().getMessage());
+    assertTrue(connection.writes.isEmpty());
+  }
+
   public void testReadRejectsCorruptVersionsAndPayloads() throws Exception {
     TestConnection connection = new TestConnection(true, false);
     addIdle(connection.proxy);
@@ -413,21 +434,11 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
   private SharedResourceDefinition<String> versionedResource() {
     return new SharedResourceDefinition<String>("test") {
       @Override
-      public byte[] serialize(String value) {
-        return serialize(value, (byte) 0);
-      }
-
-      @Override
       public byte[] serialize(String value, byte version) {
         if (version != 0 && version != 1) {
           throw new IllegalArgumentException("Unsupported version");
         }
         return (version + ":" + value).getBytes(StandardCharsets.UTF_8);
-      }
-
-      @Override
-      public SharedResourceInstance<String> deserialize(byte[] value, String id, Long created) {
-        return deserialize(value, id, created, (byte) 0);
       }
 
       @Override
@@ -444,13 +455,21 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
   private SharedResourceDefinition<String> resource() {
     return new SharedResourceDefinition<String>("test") {
       @Override
-      public byte[] serialize(String value) {
+      public byte[] serialize(String value, byte version) {
+        requireVersionZero(version);
         return value.getBytes(StandardCharsets.UTF_8);
       }
 
       @Override
-      public SharedResourceInstance<String> deserialize(byte[] value, String id, Long created) {
-        return new SharedResourceInstance<>(id, created, new String(value, StandardCharsets.UTF_8));
+      public SharedResourceInstance<String> deserialize(byte[] value, String id, Long created, byte version) {
+        requireVersionZero(version);
+        return new SharedResourceInstance<>(id, created, new String(value, StandardCharsets.UTF_8), version);
+      }
+
+      private void requireVersionZero(byte version) {
+        if (version != 0) {
+          throw new IllegalArgumentException("Unsupported version " + version);
+        }
       }
     };
   }

@@ -298,7 +298,7 @@ public class SharedResourceManagementTest extends TestCase {
     MigrationSynchronizer synchronizer = migrationSynchronizer();
     synchronizer.create(definition, List.of(new SharedResourceInstance<>("previous", 42L, "old", (byte) 0),
                                             new SharedResourceInstance<>("current", 43L, "current", (byte) 1)));
-    SharedResourceDefinition<String> other = new KryoSerializedSharedResourceDefinition<>("other-type", String.class);
+    SharedResourceDefinition<String> other = new KryoSerializedSharedResourceDefinition<>("other-type", (byte) 0, String.class);
     synchronizer.create(other, List.of(new SharedResourceInstance<>("other", 44L, "untouched")));
     synchronizer.duringUpdate = id -> synchronizer.create(definition,
         List.of(new SharedResourceInstance<>(id, 42L, "concurrent", (byte) 0)));
@@ -415,12 +415,12 @@ public class SharedResourceManagementTest extends TestCase {
 
   public void testMigrationRejectsUnknownUnversionedUnavailableAndUnsafeResources() throws Exception {
     assertThrows(IllegalArgumentException.class, () -> management.migrateSharedResourceVersion("unknown"));
-    management.addSharedResource(new KryoSerializedSharedResourceDefinition<>("legacy", String.class), (old, next, copy) -> { });
+    management.addSharedResource(new KryoSerializedSharedResourceDefinition<>("legacy", (byte) 0, String.class), (old, next, copy) -> { });
     assertThrows(IllegalArgumentException.class, () -> management.migrateSharedResourceVersion("legacy"));
     VersionedSharedResourceDefinition<String> definition = registerVersioned();
     assertThrows(IllegalStateException.class, () -> management.migrateSharedResourceVersion("test"));
     assertThrows(IllegalArgumentException.class, () -> management.addSharedResource(
-        new KryoSerializedSharedResourceDefinition<>("test", String.class), (old, next, copy) -> { }));
+        new KryoSerializedSharedResourceDefinition<>("test", (byte) 0, String.class), (old, next, copy) -> { }));
     management.configureSharedResourceType(definition.getPath(), null, false);
     assertThrows(IllegalStateException.class, () -> management.migrateSharedResourceVersion("test"));
   }
@@ -459,11 +459,12 @@ public class SharedResourceManagementTest extends TestCase {
     MigrationSynchronizer synchronizer = migrationSynchronizer();
     synchronizer.create(definition, List.of(new SharedResourceInstance<>("valid", 42L, "value")));
     SharedResourceDefinition<String> corruptWriter = new SharedResourceDefinition<String>("test") {
-      public byte[] serialize(String value) {
+      public byte[] serialize(String value, byte version) {
+        assertEquals(0, version);
         return new byte[0];
       }
 
-      public SharedResourceInstance<String> deserialize(byte[] value, String id, Long created) {
+      public SharedResourceInstance<String> deserialize(byte[] value, String id, Long created, byte version) {
         throw new UnsupportedOperationException();
       }
     };
@@ -523,8 +524,8 @@ public class SharedResourceManagementTest extends TestCase {
 
   private VersionedSharedResourceDefinition<String> registerVersioned() {
     VersionedSharedResourceDefinition<String> definition = new VersionedSharedResourceDefinition<>(
-        (byte) 0, new KryoSerializedSharedResourceDefinition<>("test", String.class),
-        (byte) 1, new KryoSerializedSharedResourceDefinition<>("test", String.class));
+        (byte) 0, new KryoSerializedSharedResourceDefinition<>("test", (byte) 0, String.class),
+        (byte) 1, new KryoSerializedSharedResourceDefinition<>("test", (byte) 1, String.class));
     management.addSharedResource(definition, (old, next, copy) -> { });
     return definition;
   }

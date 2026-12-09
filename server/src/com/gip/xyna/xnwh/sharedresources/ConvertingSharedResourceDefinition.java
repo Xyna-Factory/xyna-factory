@@ -47,14 +47,14 @@ public class ConvertingSharedResourceDefinition<S, T> extends SharedResourceDefi
 
 
   @Override
-  public byte[] serialize(T value) {
-    return storedDefinition.serialize(toStoredValue.apply(value));
+  public byte[] serialize(T value, byte version) {
+    return storedDefinition.serialize(toStoredValue.apply(value), version);
   }
 
 
   @Override
-  public SharedResourceInstance<T> deserialize(byte[] value, String id, Long created) {
-    SharedResourceInstance<S> stored = storedDefinition.deserialize(value, id, created);
+  public SharedResourceInstance<T> deserialize(byte[] value, String id, Long created, byte version) {
+    SharedResourceInstance<S> stored = storedDefinition.deserialize(value, id, created, version);
     return new SharedResourceInstance<>(stored.getId(), stored.getCreated(), fromStoredValue.apply(stored.getValue()),
                                         stored.getVersion());
   }

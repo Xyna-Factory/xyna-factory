@@ -24,10 +24,10 @@ import java.util.Objects;
 
 
 /**
- * Assigns explicit versions to two definitions using their unversioned serialization methods.
+ * Assigns explicit versions to two single-format definitions.
  * Both definitions expose the current in-memory model T. When the previous format uses a different
  * Java type, adapt it with {@link ConvertingSharedResourceDefinition} and explicit read/write conversions.
- * Calls without a version select version 0, which must be one of the configured versions.
+ * The selected single-format definition receives the same version as the wrapper.
  */
 public class VersionedSharedResourceDefinition<T> extends SharedResourceDefinition<T> {
 
@@ -55,26 +55,14 @@ public class VersionedSharedResourceDefinition<T> extends SharedResourceDefiniti
 
 
   @Override
-  public byte[] serialize(T value) {
-    return serialize(value, SharedResourceInstance.LEGACY_VERSION);
-  }
-
-
-  @Override
   public byte[] serialize(T value, byte version) {
-    return definitionFor(version).serialize(value);
-  }
-
-
-  @Override
-  public SharedResourceInstance<T> deserialize(byte[] value, String id, Long created) {
-    return deserialize(value, id, created, SharedResourceInstance.LEGACY_VERSION);
+    return definitionFor(version).serialize(value, version);
   }
 
 
   @Override
   public SharedResourceInstance<T> deserialize(byte[] value, String id, Long created, byte version) {
-    SharedResourceInstance<T> instance = definitionFor(version).deserialize(value, id, created);
+    SharedResourceInstance<T> instance = definitionFor(version).deserialize(value, id, created, version);
     return new SharedResourceInstance<>(instance.getId(), instance.getCreated(), instance.getValue(), version);
   }
 

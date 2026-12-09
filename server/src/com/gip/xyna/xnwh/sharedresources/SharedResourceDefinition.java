@@ -29,36 +29,13 @@ public abstract class SharedResourceDefinition<T> {
   }
 
 
-  public abstract byte[] serialize(T value);
-
-
-  public abstract SharedResourceInstance<T> deserialize(byte[] value, String id, Long created);
-
-
-  /**
-   * Legacy definitions support only version 0. Versioned definitions override this method
-   * and the version-aware deserializer, rejecting formats they cannot represent.
-   */
-  public byte[] serialize(T value, byte version) {
-    requireLegacyVersion(version);
-    return serialize(value);
-  }
+  public abstract byte[] serialize(T value, byte version);
 
 
   /**
    * The returned instance must retain the supplied version for subsequent updates.
    */
-  public SharedResourceInstance<T> deserialize(byte[] value, String id, Long created, byte version) {
-    requireLegacyVersion(version);
-    return deserialize(value, id, created);
-  }
-
-
-  private void requireLegacyVersion(byte version) {
-    if (version != SharedResourceInstance.LEGACY_VERSION) {
-      throw new IllegalArgumentException("Unsupported shared resource version " + version + " for " + path);
-    }
-  }
+  public abstract SharedResourceInstance<T> deserialize(byte[] value, String id, Long created, byte version);
 
 
   public String getPath() {
