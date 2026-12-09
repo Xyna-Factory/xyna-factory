@@ -518,18 +518,33 @@ public class H5XdevFilter extends ConnectionFilter<HTTPTriggerConnection> {
     } catch (InterruptedException e) {
       Utils.logError("Could not read request", e);
       DefaultFilterActionInstance dfai = new DefaultFilterActionInstance();
-      dfai.sendError(tc, "Could not read request"); //FIXME
+      dfai.sendError(tc, "Could not read request");
       return FilterResponse.responsibleWithoutXynaorder();
     }
 
     logger.info(NAME + " called : \"" + url + "\"");
     StatisticsEntry statisticsEntry = callStatistics.newRequest(url.getPath(), tc.getMethodEnum(), tc);
 
-
+    boolean payloadRead = false;
+    XynaException payloadException = null;
+    
     try {
       for (FilterAction fa : allFilterActions) {
         if (matchAction(fa, url, tc.getMethodEnum())) {
-          tc.readPayload();
+          if (!payloadRead) {
+            try {
+              tc.readPayload();
+            } catch (InterruptedException e) {
+              Utils.logError("Could not read request", e);
+              DefaultFilterActionInstance dfai = new DefaultFilterActionInstance();
+              dfai.sendError(tc, "Could not read request");
+              return FilterResponse.responsibleWithoutXynaorder();
+            } catch(XynaException e) {
+              payloadException = e;
+              break;
+            }
+            payloadRead = true;
+          }
           if (fa instanceof ConfigurableFilterAction) {
             filterActionInstance = ((ConfigurableFilterAction) fa).actWithConfig(url, tc, config);
           } else {
@@ -561,6 +576,11 @@ public class H5XdevFilter extends ConnectionFilter<HTTPTriggerConnection> {
       AuthUtils.replyError(tc, jfai, Status.failed, t);
       return FilterResponse.responsibleWithoutXynaorder();
     }
+
+    if (payloadException != null) {
+      throw payloadException;
+    }
+
     return FilterResponse.notResponsible();
   }
 
