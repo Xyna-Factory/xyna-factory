@@ -16,7 +16,7 @@
  * limitations under the License.
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 -->
-<Application applicationName="Json" comment="" factoryVersion="" versionName="1.5.6" xmlVersion="1.1">
+<Application applicationName="Json" comment="" factoryVersion="" versionName="1.5.7" xmlVersion="1.1">
   <ApplicationInfo>
     <Description Lang="DE">Tools zum Umgang mit JSON-Dokumenten</Description>
     <Description Lang="EN">Tools for handling JSON-documents</Description>
@@ -27,6 +27,11 @@
       </RuntimeContextRequirement>
     </RuntimeContextRequirements>
   </ApplicationInfo>
+  <SharedLibs>
+    <SharedLib implicitDependency="false">
+      <SharedLib>Jackson</SharedLib>
+    </SharedLib>
+  </SharedLibs>
   <XMOMEntries>
     <XMOMEntry implicitDependency="true">
       <FqName>xfmg.xfctrl.datamodel.json.JSONBaseModel</FqName>

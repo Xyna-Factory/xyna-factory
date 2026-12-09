@@ -36,6 +36,7 @@
         <buildModule target="build-all" dir="oas"       target.dir="${target.dir}/xfmg" />
         <buildModule target="build" dir="yang"          target.dir="${target.dir}/xfmg" />
         <buildModule target="build-all" dir="tmf"       target.dir="${target.dir}/xfmg" />
+        <buildModule target="build" dir="tokenmanagement" target.dir="${target.dir}/xfmg" />
     </target>
     
 </project>
