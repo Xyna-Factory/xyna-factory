@@ -29,10 +29,13 @@ public abstract class SharedResourceDefinition<T> {
   }
 
 
-  public abstract byte[] serialize(T value);
+  public abstract byte[] serialize(T value, byte version);
 
 
-  public abstract SharedResourceInstance<T> deserialize(byte[] value, String id, Long created);
+  /**
+   * The returned instance must retain the supplied version for subsequent updates.
+   */
+  public abstract SharedResourceInstance<T> deserialize(byte[] value, String id, Long created, byte version);
 
 
   public String getPath() {

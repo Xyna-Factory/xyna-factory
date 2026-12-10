@@ -26,6 +26,8 @@ import com.gip.xyna.utils.exceptions.XynaException;
 import com.gip.xyna.xmcp.xfcli.ReturnCode;
 import com.gip.xyna.xmcp.xfcli.XynaCommandImplementation;
 import com.gip.xyna.xmcp.xfcli.generated.Configuresharedresourcetype;
+import com.gip.xyna.xnwh.sharedresources.SharedResourceManagement;
+import com.gip.xyna.xnwh.sharedresources.SharedResourceTypeStorable;
 
 
 
@@ -35,27 +37,58 @@ public class ConfiguresharedresourcetypeImpl extends XynaCommandImplementation<C
     String resourceType = payload.getResourceType();
     String synchronizerInstanceName = payload.getDelete() ? null : payload.getSynchronizerInstanceName();
 
-    if (!payload.getDelete() && synchronizerInstanceName == null) {
-      writeLineToCommandLine(statusOutputStream, "Error: Synchronizer instance name must be provided.");
-      writeEndToCommandLine(statusOutputStream, ReturnCode.GENERAL_ERROR);
-      return;
-    }
-
     try {
-      XynaFactory.getInstance().getXynaNetworkWarehouse().getSharedResourceManagement()
-          .configureSharedResourceType(resourceType, synchronizerInstanceName, payload.getCopy());
+      String modeValue = payload.getCompatibilityMode();
+      String environment = payload.getCompatibilityModeEnv();
+      boolean changesMode = modeValue != null || environment != null;
+      if (modeValue != null && environment != null) {
+        throw new IllegalArgumentException("Use either -compatibilityMode or -compatibilityModeEnv, not both.");
+      }
+      if (payload.getDelete() && changesMode) {
+        throw new IllegalArgumentException("Compatibility options cannot be combined with -delete.");
+      }
+      Boolean mode = null;
+      if (modeValue != null) {
+        if (!"on".equals(modeValue) && !"off".equals(modeValue)) {
+          throw new IllegalArgumentException("Compatibility mode must be 'on' or 'off'.");
+        }
+        mode = "on".equals(modeValue);
+      }
+      SharedResourceManagement management = getSharedResourceManagement();
+      if (!payload.getDelete() && synchronizerInstanceName == null) {
+        if (!changesMode || payload.getCopy()) {
+          throw new IllegalArgumentException("Synchronizer instance name must be provided unless only changing compatibility mode.");
+        }
+        management.configureSharedResourceCompatibilityMode(resourceType, mode, environment);
+      } else {
+        management.configureSharedResourceType(resourceType, synchronizerInstanceName, payload.getCopy(), mode, environment);
+      }
       if (payload.getDelete()) {
         writeLineToCommandLine(statusOutputStream,
                                String.format("Successfully deleted configuration of shared resource type %s", resourceType));
       } else {
-        writeLineToCommandLine(statusOutputStream,
-                               String.format("Successfully configured shared resource type %s with synchronizer instance %s", resourceType,
-                                             synchronizerInstanceName));
+        for (SharedResourceTypeStorable type : management.listSharedResourceTypes()) {
+          if (resourceType.equals(type.getSharedResourceTypeIdentifier())) {
+            writeLineToCommandLine(statusOutputStream, "Configured shared resource type '", resourceType,
+                                   "' on the current factory with synchronizer '", type.getSynchronizerInstanceIdentifier(),
+                                   "', compatibility mode: ", type.isCompatibilityModeEnabled() ? "on" : "off",
+                                   type.getCompatibilityModeEnv() == null ? "" : " (environment: " + type.getCompatibilityModeEnv() + ")");
+          }
+        }
+        if (changesMode) {
+          writeLineToCommandLine(statusOutputStream,
+              "All participating factories must support the current format before allowing current-format writes. This setting affects this factory only.");
+        }
       }
-    } catch (Exception e) {
+      writeEndToCommandLine(statusOutputStream, ReturnCode.SUCCESS);
+    } catch (RuntimeException e) {
       writeLineToCommandLine(statusOutputStream, "Error configuring shared resource type: " + e.getMessage());
       writeEndToCommandLine(statusOutputStream, ReturnCode.GENERAL_ERROR);
     }
+  }
+
+  protected SharedResourceManagement getSharedResourceManagement() {
+    return XynaFactory.getInstance().getXynaNetworkWarehouse().getSharedResourceManagement();
   }
 
 }

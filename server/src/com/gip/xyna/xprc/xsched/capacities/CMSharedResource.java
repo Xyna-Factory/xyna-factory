@@ -70,8 +70,8 @@ import com.gip.xyna.xprc.xsched.scheduling.OrderInformation;
 public class CMSharedResource implements CapacityManagementInterface {
 
   public static final SharedResourceDefinition<SharedResourceCapacity> XYNA_CAP_SR_DEF =
-      new KryoSerializedSharedResourceDefinition<>(CapacityManagement.XYNA_CAPACITY_SR, SharedResourceCapacity.class, Map.class,
-                                                   HashMap.class, Order.class);
+      new KryoSerializedSharedResourceDefinition<>(CapacityManagement.XYNA_CAPACITY_SR, SharedResourceInstance.LEGACY_VERSION,
+                                                   SharedResourceCapacity.class, Map.class, HashMap.class, Order.class);
 
   private static final Logger logger = CentralFactoryLogging.getLogger(CMSharedResource.class);
   static final XynaPropertyDuration KNOWN_STATES_MAX_AGE =

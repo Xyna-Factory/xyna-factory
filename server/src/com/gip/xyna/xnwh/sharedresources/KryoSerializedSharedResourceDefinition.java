@@ -32,17 +32,20 @@ public class KryoSerializedSharedResourceDefinition<T> extends SharedResourceDef
   private final Pool<Kryo> kryoPool;
   private final Class<T> clazz;
   private final int bufferSize;
+  private final byte configuredVersion;
 
 
-  public KryoSerializedSharedResourceDefinition(String path, Class<T> clazz, Class<?>... additionalClasses) {
-    this(path, clazz, 4096, additionalClasses);
+  public KryoSerializedSharedResourceDefinition(String path, byte version, Class<T> clazz, Class<?>... additionalClasses) {
+    this(path, version, clazz, 4096, additionalClasses);
   }
 
 
-  public KryoSerializedSharedResourceDefinition(String path, Class<T> clazz, int bufferSize, Class<?>... additionalClasses) {
+  public KryoSerializedSharedResourceDefinition(String path, byte version, Class<T> clazz, int bufferSize,
+                                                 Class<?>... additionalClasses) {
     super(path);
     this.clazz = clazz;
     this.bufferSize = bufferSize;
+    this.configuredVersion = version;
     kryoPool = new Pool<Kryo>(true, false, 8) {
 
       protected Kryo create() {
@@ -59,7 +62,8 @@ public class KryoSerializedSharedResourceDefinition<T> extends SharedResourceDef
 
 
   @Override
-  public byte[] serialize(T value) {
+  public byte[] serialize(T value, byte version) {
+    requireConfiguredVersion(version);
     Output output = new ByteBufferOutput(bufferSize);
     Kryo kryo = kryoPool.obtain();
     try {
@@ -73,7 +77,8 @@ public class KryoSerializedSharedResourceDefinition<T> extends SharedResourceDef
 
 
   @Override
-  public SharedResourceInstance<T> deserialize(byte[] value, String id, Long created) {
+  public SharedResourceInstance<T> deserialize(byte[] value, String id, Long created, byte version) {
+    requireConfiguredVersion(version);
     Input input = new Input(value);
     T val;
     Kryo kryo = kryoPool.obtain();
@@ -83,7 +88,15 @@ public class KryoSerializedSharedResourceDefinition<T> extends SharedResourceDef
     } finally {
       kryoPool.free(kryo);
     }
-    return new SharedResourceInstance<T>(id, created, val);
+    return new SharedResourceInstance<T>(id, created, val, version);
+  }
+
+
+  private void requireConfiguredVersion(byte version) {
+    if (version != configuredVersion) {
+      throw new IllegalArgumentException("Kryo shared resource definition for " + getPath()
+          + " is configured for version " + configuredVersion + " but was called with version " + version);
+    }
   }
 
 }

@@ -271,7 +271,7 @@ public class CronLikeScheduler extends CronLikeSchedulingClusterServices impleme
 
     SharedResourceManagement srm = XynaFactory.getInstance().getXynaNetworkWarehouse().getSharedResourceManagement();
     listener = new CronSharedResourceChangeListener(this);
-    srm.addSharedResource(XYNA_CRONLIKE_SR, listener);
+    srm.addSharedResource(CronSharedResourceProcessing.XYNA_CRON_SR_DEF, listener);
     sharedResourceConfigured = srm.hasConfiguredSynchronizer(XYNA_CRONLIKE_SR);
     if (sharedResourceConfigured) {
       CronLikeOrder.setAlgorithm(DefaultCronLikeOrderStartUnderlyingOrderAlgorithm.singleInstance);
@@ -1854,7 +1854,8 @@ public class CronLikeScheduler extends CronLikeSchedulingClusterServices impleme
     }
 
     @Override
-    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent) {
+    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                     boolean compatibilityMode) {
       if (from == null && to != null) {
         mgmt.enableSharedResourceManagement();
       } else {

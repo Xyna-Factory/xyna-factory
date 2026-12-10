@@ -16,5 +16,5 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 -->
 <XynaCommandLineCommand>
-  <CommandDefinition Name="listsharedresourcetypes" Groups="Shared Resource Management" Description="Lists all known shared resources with their configured synchronizer instance, if any."/>
+  <CommandDefinition Name="listsharedresourcetypes" Groups="Shared Resource Management" Description="Lists shared resource types and format versions on the current factory, with synchronizer, effective compatibility mode and environment source when configured."/>
 </XynaCommandLineCommand>
