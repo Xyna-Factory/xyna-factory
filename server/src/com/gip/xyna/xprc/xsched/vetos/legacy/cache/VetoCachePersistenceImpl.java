@@ -76,14 +76,16 @@ public class VetoCachePersistenceImpl implements VetoCachePersistence {
   }
   
   @Override
-  public void initVetoCache(int binding) {
+  public boolean initVetoCache(int binding) {
     try {
       WarehouseRetryExecutor.buildCriticalExecutor().
         connectionDedicated(DedicatedConnection.VetoManagement).
         storable(VetoInformationStorable.class).storable(OrderInstanceBackup.class).
         execute( new InitializeVetos(binding) );
+      return true;
     } catch( PersistenceLayerException e ) {
       logger.warn("Could not read vetos", e);
+      return false;
     }
   }
   
