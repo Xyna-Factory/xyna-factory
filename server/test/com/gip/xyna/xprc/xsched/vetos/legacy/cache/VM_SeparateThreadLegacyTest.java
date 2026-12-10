@@ -116,6 +116,22 @@ public class VM_SeparateThreadLegacyTest extends TestCase {
     }
   }
 
+  public void testFailedInitializationKeepsUnsupportedMode() {
+    Harness h = new Harness(1);
+    VCP_Unsupported unsupported = new VCP_Unsupported(h.cache, h.persistence);
+    unsupported.setSchedulerNotification(() -> {});
+    h.cache.setVetoCacheProcessor(unsupported, false);
+    h.persistence.initializationSucceeds = false;
+
+    VetoManagementAlgorithmType.separateThread_legacy.switchClusteredLocal(
+        h.vm, null, VetoManagementAlgorithmType.ClusterMode.Local);
+
+    assertSame(unsupported, h.cache.getVetoCacheProcessor());
+    assertEquals(-1, h.persistence.initializedBinding);
+    assertSame(VetoAllocationResult.UNSUPPORTED,
+               h.vm.allocateVetos(order(1), Collections.singletonList("V"), 10));
+  }
+
   public void testClusteredConvertedSharedVetoIsExclusiveAcrossNodes() {
     Harness first = new Harness(1);
     Harness second = new Harness(2);
@@ -187,6 +203,7 @@ public class VM_SeparateThreadLegacyTest extends TestCase {
   private static class MemoryPersistence implements VetoCachePersistence {
     final Map<String, VetoInformationStorable> stored = new HashMap<>();
     int initializedBinding;
+    boolean initializationSucceeds = true;
 
     public void init() {}
 
@@ -194,8 +211,9 @@ public class VM_SeparateThreadLegacyTest extends TestCase {
       return 1;
     }
 
-    public void initVetoCache(int binding) {
+    public boolean initVetoCache(int binding) {
       initializedBinding = binding;
+      return initializationSucceeds;
     }
 
     public List<VetoCacheEntry> persist(List<VetoCacheEntry> toPersist, List<VetoCacheEntry> toDelete) {

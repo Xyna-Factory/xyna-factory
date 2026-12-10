@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+ * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ * Copyright 2026 Xyna GmbH, Germany
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *  http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+-->
+<Service xmlns="http://www.gip.com/xyna/xdev/xfractmod" Label="List Token Clients" TypeName="ListTokenClients" TypePath="xfmg.tokenmanagement.wfs" Version="1.8">
+  <Operation ID="0" IsStatic="false" Label="List Token Clients" Name="ListTokenClients">
+    <Input/>
+    <Output>
+      <Data ID="95" IsList="true" Label="Token Clients" ReferenceName="TokenClientDefinition" ReferencePath="xfmg.tokenmanagement" VariableName="clients95"/>
+    </Output>
+    <Throws>
+      <Exception Label="" ReferenceName="TokenManagementError" ReferencePath="xfmg.tokenmanagement.exceptions" VariableName="tokenManagementError149"/>
+    </Throws>
+    <ServiceReference ID="16" Label="Token Management Service" ReferenceName="TokenManagementService.TokenManagement" ReferencePath="xfmg.tokenmanagement">
+      <Source RefID="15"/>
+      <Target RefID="15"/>
+    </ServiceReference>
+    <Function ID="15" Label="List Token Clients">
+      <Source RefID="16"/>
+      <Target RefID="16"/>
+      <Target RefID="18"/>
+      <Invoke Operation="listTokenClients" ServiceID="16"/>
+      <Receive ServiceID="16">
+        <Target RefID="18"/>
+      </Receive>
+    </Function>
+    <Data ID="18" IsList="true" Label="Token Clients" ReferenceName="TokenClientDefinition" ReferencePath="xfmg.tokenmanagement" VariableName="clients18">
+      <Source RefID="15"/>
+    </Data>
+    <Assign ID="1">
+      <Source RefID="18"/>
+      <Target RefID="95"/>
+      <Copy>
+        <Source RefID="18"/>
+        <Target RefID="95"/>
+      </Copy>
+    </Assign>
+  </Operation>
+</Service>
