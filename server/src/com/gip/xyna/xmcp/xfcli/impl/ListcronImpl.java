@@ -94,9 +94,8 @@ public class ListcronImpl extends XynaCommandImplementation<Listcron> {
         if (next.getValue().getStatus().equals(CronLikeOrderStatus.ERROR)) {
           output =
               String.format("%10d  %30s  %30s  %20s  %25s  %20s  %25s  %12b  %7b  %26s  %28s (%s)  %12s  %12s  %12s", next
-                                .getKey(), next.getValue().getTargetOrdertype(), next.getValue().getLabel(), (next
-                                .getValue().getInterval().longValue() == 0) ? "single execution" : "interval "
-                                + next.getValue().getInterval(),
+                                .getKey(), next.getValue().getTargetOrdertype(), next.getValue().getLabel(),
+                            formatExecutionType(next.getValue(), false),
                             dateFormatter.format(new Date(next.getValue().getStartTime())), next.getValue()
                                 .getTimeZoneID(), dateFormatter.format(new Date(next.getValue().getNextExecution())),
                             next.getValue().getConsiderDaylightSaving(), next.getValue().isEnabled(), next.getValue()
@@ -105,9 +104,8 @@ public class ListcronImpl extends XynaCommandImplementation<Listcron> {
         } else {
           output =
               String.format("%10d  %30s  %30s  %20s  %25s  %20s  %25s  %12b  %7b  %26s  %28s  %12s  %12s  %12s", next
-                                .getKey(), next.getValue().getTargetOrdertype(), next.getValue().getLabel(), (next
-                                .getValue().getInterval().longValue() == 0) ? "single execution" : "interval "
-                                + next.getValue().getInterval(),
+                                .getKey(), next.getValue().getTargetOrdertype(), next.getValue().getLabel(),
+                            formatExecutionType(next.getValue(), false),
                             dateFormatter.format(new Date(next.getValue().getStartTime())), next.getValue()
                                 .getTimeZoneID(), dateFormatter.format(new Date(next.getValue().getNextExecution())),
                             next.getValue().getConsiderDaylightSaving(), next.getValue().isEnabled(), next.getValue()
@@ -126,13 +124,7 @@ public class ListcronImpl extends XynaCommandImplementation<Listcron> {
           output.append("', label '").append(next.getValue().getLabel());
         }
         //interval
-        if (next.getValue().getInterval() != null) {
-          if (next.getValue().getInterval().longValue() == 0) {
-            output.append("', single execution '");
-          } else {
-            output.append("', interval '").append(next.getValue().getInterval());
-          }
-        }
+        output.append("', ").append(formatExecutionType(next.getValue(), true));
         SimpleDateFormat dateFormatter = Constants.defaultUTCSimpleDateFormat();
         //first start time
         if (next.getValue().getStartTime() != null && next.getValue().getStartTime() > 0) {
@@ -180,5 +172,21 @@ public class ListcronImpl extends XynaCommandImplementation<Listcron> {
         writeLineToCommandLine(statusOutputStream, output);
       }
     }
+  }
+
+
+  private static String formatExecutionType(CronLikeOrderInformation order, boolean quoteValue) {
+    if (order.isSingleExecution()) {
+      return "single execution" + (quoteValue ? " '" : "");
+    }
+    String calendarDefinition = order.getCalendarDefinition();
+    if (calendarDefinition != null && !calendarDefinition.isEmpty()) {
+      if (calendarDefinition.endsWith("]" + CronLikeOrder.DEFAULT_TIME_WINDOW_DURATION)) {
+        calendarDefinition = calendarDefinition.substring(0, calendarDefinition.length()
+            - CronLikeOrder.DEFAULT_TIME_WINDOW_DURATION.length());
+      }
+      return "calendar definition " + (quoteValue ? "'" : "") + calendarDefinition;
+    }
+    return "interval " + (quoteValue ? "'" : "") + order.getInterval();
   }
 }

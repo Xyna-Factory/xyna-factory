@@ -408,17 +408,39 @@ public class RepositoryInteraction {
         oldTreeParser.reset(reader, oldTreeId);
       }
 
-      // Check if local branch not exists and remote branch exists
+      String remotePrefix = "refs/remotes/";
+      String localBranch = branch;
+      String remoteBranch = null;
+      if (branch.startsWith(remotePrefix)) {
+        String remoteName = null;
+        for (String remote : repo.getConfig().getSubsections("remote")) {
+          if (branch.startsWith(remotePrefix + remote + "/") && (remoteName == null || remote.length() > remoteName.length())) {
+            remoteName = remote;
+          }
+        }
+        if (remoteName == null) {
+          throw new IllegalArgumentException("No configured remote matches branch " + branch);
+        }
+        localBranch = branch.substring((remotePrefix + remoteName + "/").length());
+        remoteBranch = branch;
+      }
       CheckoutCommand checkoutCommand = git.checkout();
-      checkoutCommand.setName(branch);
-      if (!existsLocalBranch(git, branch) && existsRemoteBranch(git, branch)) {
-        checkoutCommand.setCreateBranch(true).setUpstreamMode(SetupUpstreamMode.SET_UPSTREAM)
-            .setStartPoint("origin/" + branch);
+      if (existsLocalBranch(git, localBranch)) {
+        checkoutCommand.setName(localBranch);
+      } else {
+        if (remoteBranch == null) {
+          remoteBranch = findRemoteBranch(repo, localBranch);
+        }
+        if (remoteBranch != null && repo.exactRef(remoteBranch) != null) {
+          checkoutCommand.setName(localBranch).setCreateBranch(true).setUpstreamMode(SetupUpstreamMode.SET_UPSTREAM)
+              .setStartPoint(remoteBranch);
+        } else {
+          checkoutCommand.setName(branch);
+        }
       }
       checkoutCommand.call();
 
       CanonicalTreeParser newTreeParser = new CanonicalTreeParser();
-      //  ObjectId newTreeId = ref.getObjectId();
       ObjectId newTreeId = repo.resolve("HEAD^{tree}");
       try (ObjectReader reader = repo.newObjectReader()) {
         newTreeParser.reset(reader, newTreeId);
@@ -465,20 +487,19 @@ public class RepositoryInteraction {
   }
 
 
-  private boolean existsRemoteBranch(Git git, String branchName) {
-    try {
-      ListBranchCommand listBranchCommand = git.branchList();
-      listBranchCommand.setListMode(ListBranchCommand.ListMode.REMOTE);
-      List<Ref> refs = listBranchCommand.call();
-      for (Ref ref : refs) {
-        if (ref.getName().equals("refs/remotes/origin/" + branchName)) {
-          return true;
+  private String findRemoteBranch(Repository repo, String branchName) throws IOException {
+    String result = null;
+    for (String remote : repo.getConfig().getSubsections("remote")) {
+      String refName = "refs/remotes/" + remote + "/" + branchName;
+      Ref ref = repo.exactRef(refName);
+      if (ref != null && !ref.isSymbolic()) {
+        if (result != null) {
+          throw new IllegalArgumentException("Branch " + branchName + " exists on multiple remotes; specify a remote ref");
         }
+        result = refName;
       }
-      return false;
-    } catch (Exception ex) {
-      throw new RuntimeException(ex);
     }
+    return result;
   }
 
 
