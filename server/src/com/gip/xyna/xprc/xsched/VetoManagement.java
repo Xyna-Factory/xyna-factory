@@ -402,7 +402,8 @@ public class VetoManagement extends FunctionGroup implements VetoManagementInter
   private class VetoSharedResourceChangeListener implements SharedResourceConfigurationChangeListener {
 
     @Override
-    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent) {
+    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                     boolean compatibilityMode) {
       if (!copyContent) {
         changeAlgorithm(to != null);
         return;

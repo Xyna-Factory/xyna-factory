@@ -179,7 +179,7 @@ public class SharedResourceManagementTest extends TestCase {
   }
 
   public void testListingOmitsCompatibilityForUnconfiguredTypes() throws Exception {
-    management.addSharedResource("unconfigured", (old, next, copy) -> { });
+    management.addSharedResource("unconfigured", (old, next, copy, mode) -> { });
     String listing = executeListCommand();
     assertTrue(listing.contains("unconfigured - no synchronizer configured, unversioned\n"));
     assertTrue(listing.contains("test - synchronizer: sql, compatibility mode: enabled, unversioned\n"));
@@ -200,7 +200,7 @@ public class SharedResourceManagementTest extends TestCase {
         .endsWith("GENERAL_ERROR"));
     payload.setResourceType("unknown");
     assertTrue(executeConfigureCommand(payload).contains("Unknown shared resource type"));
-    management.addSharedResource("unconfigured", (old, next, copy) -> { });
+    management.addSharedResource("unconfigured", (old, next, copy, mode) -> { });
     payload.setResourceType("unconfigured");
     assertTrue(executeConfigureCommand(payload).contains("No SharedResourceSynchronizer configured"));
     payload.setResourceType("test");
@@ -286,7 +286,7 @@ public class SharedResourceManagementTest extends TestCase {
     assertThrows(IllegalArgumentException.class, () -> management.isSharedResourceCompatibilityModeEnabled("unknown"));
     assertThrows(IllegalArgumentException.class, () -> management.setSharedResourceCompatibilityMode("unknown", false));
 
-    management.addSharedResource("unconfigured", (oldSynchronizer, newSynchronizer, copy) -> { });
+    management.addSharedResource("unconfigured", (oldSynchronizer, newSynchronizer, copy, mode) -> { });
     assertThrows(IllegalStateException.class, () -> management.setSharedResourceCompatibilityMode("unconfigured", false));
 
     synchronizers().remove("sql");
@@ -349,7 +349,7 @@ public class SharedResourceManagementTest extends TestCase {
 
   public void testMigrationConvertsPreviousJavaTypeWithoutLosingAllocationData() throws Exception {
     VersionedSharedResourceDefinition<CurrentValue> definition = VersionedSharedResourceDefinitionTest.convertingDefinition("test");
-    management.addSharedResource(definition, (old, next, copy) -> { });
+    management.addSharedResource(definition, (old, next, copy, mode) -> { });
     MigrationSynchronizer synchronizer = migrationSynchronizer();
     PreviousValue previous = new PreviousValue("global", Map.of(7L, 2, 8L, 3));
     CurrentValue current = new CurrentValue("local", Map.of(9L, 4), true);
@@ -415,12 +415,13 @@ public class SharedResourceManagementTest extends TestCase {
 
   public void testMigrationRejectsUnknownUnversionedUnavailableAndUnsafeResources() throws Exception {
     assertThrows(IllegalArgumentException.class, () -> management.migrateSharedResourceVersion("unknown"));
-    management.addSharedResource(new KryoSerializedSharedResourceDefinition<>("legacy", (byte) 0, String.class), (old, next, copy) -> { });
+    management.addSharedResource(new KryoSerializedSharedResourceDefinition<>("legacy", (byte) 0, String.class),
+                                 (old, next, copy, mode) -> { });
     assertThrows(IllegalArgumentException.class, () -> management.migrateSharedResourceVersion("legacy"));
     VersionedSharedResourceDefinition<String> definition = registerVersioned();
     assertThrows(IllegalStateException.class, () -> management.migrateSharedResourceVersion("test"));
     assertThrows(IllegalArgumentException.class, () -> management.addSharedResource(
-        new KryoSerializedSharedResourceDefinition<>("test", (byte) 0, String.class), (old, next, copy) -> { }));
+        new KryoSerializedSharedResourceDefinition<>("test", (byte) 0, String.class), (old, next, copy, mode) -> { }));
     management.configureSharedResourceType(definition.getPath(), null, false);
     assertThrows(IllegalStateException.class, () -> management.migrateSharedResourceVersion("test"));
   }
@@ -526,7 +527,7 @@ public class SharedResourceManagementTest extends TestCase {
     VersionedSharedResourceDefinition<String> definition = new VersionedSharedResourceDefinition<>(
         (byte) 0, new KryoSerializedSharedResourceDefinition<>("test", (byte) 0, String.class),
         (byte) 1, new KryoSerializedSharedResourceDefinition<>("test", (byte) 1, String.class));
-    management.addSharedResource(definition, (old, next, copy) -> { });
+    management.addSharedResource(definition, (old, next, copy, mode) -> { });
     return definition;
   }
 

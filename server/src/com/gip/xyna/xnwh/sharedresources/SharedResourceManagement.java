@@ -566,7 +566,7 @@ public class SharedResourceManagement extends Section {
     SharedResourceSynchronizer oldSynchronizer = synchronizerInstances.get(sharedResourceToSynchronizerMap.get(resource));
     if (oldSynchronizer != synchronizer || copy || (compatibilityMode == null && compatibilityModeEnv == null)) {
       for (SharedResourceConfigurationChangeListener changeListener : listeners.getOrDefault(resource, Collections.emptyList())) {
-        changeListener.configurationChanged(oldSynchronizer, synchronizer, copy);
+        changeListener.configurationChanged(oldSynchronizer, synchronizer, copy, mode);
       }
     }
     sharedResourceTypeStorage.storeType(resource, synchronizerInstanceIdentifier, mode, environment);

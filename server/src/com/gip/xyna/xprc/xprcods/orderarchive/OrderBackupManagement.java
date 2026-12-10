@@ -133,7 +133,8 @@ public class OrderBackupManagement extends Section {
 
 
     @Override
-    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent) {
+    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                     boolean compatibilityMode) {
       if (from == null && to != null) {
         mgmt.enableSharedResourceManagement();
       } else {

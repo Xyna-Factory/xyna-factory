@@ -1091,7 +1091,8 @@ public class CapacityManagement extends FunctionGroup
   private class CapacitySharedResourceConfigurationChangeListener implements SharedResourceConfigurationChangeListener {
 
     @Override
-    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent) {
+    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                     boolean compatibilityMode) {
       if (!copyContent) {
         if (to == null) {
           cmAlgorithmBuilder.local();
