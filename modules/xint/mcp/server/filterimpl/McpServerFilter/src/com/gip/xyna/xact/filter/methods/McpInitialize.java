@@ -88,7 +88,9 @@ public class McpInitialize implements McpMethodHandler {
     sb.endObject();
 
     String sessionId = UUID.randomUUID().toString();
-    McpLegacySession session = new McpLegacySession(sessionId, false, clientInfoName, clientInfoVersion, protocolVersion);
+    McpLegacySession session =
+        new McpLegacySession(sessionId, false, clientInfoName, clientInfoVersion, protocolVersion, data.getTokenId());
+    data.getSessions().put(sessionId, session);
     try {
       byte[] msgBytes = sb.toString().getBytes(Charset.forName("UTF8"));
       long size = Long.valueOf(msgBytes.length);
@@ -96,11 +98,11 @@ public class McpInitialize implements McpMethodHandler {
       header.setProperty(McpMethodHandler.SESSIONID_HEADER, sessionId);
       tc.sendResponse(HTTPTriggerConnection.HTTP_OK, McpMethodHandler.MIME_JSON, header, new ByteArrayInputStream(msgBytes), size);
     } catch (SocketNotAvailableException e) {
+      data.getSessions().remove(sessionId, session);
       if (logger.isWarnEnabled()) {
         logger.warn("Could not send response to client!", e);
       }
     }
-    data.getSessions().put(sessionId, session);
     if (logger.isDebugEnabled()) {
       logger.debug(String.format("Started initializing Session %s for client '%s'/'%s'", sessionId, clientInfoName, clientInfoVersion));
     }

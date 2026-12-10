@@ -26,12 +26,18 @@ import com.gip.xyna.utils.exceptions.XynaException;
 import com.gip.xyna.xfmg.exceptions.XFMG_UnknownClusterInstanceIDException;
 import com.gip.xyna.xfmg.xclusteringservices.ClusterState;
 import com.gip.xyna.xfmg.xclusteringservices.XynaClusteringServicesManagementInterface;
+import com.gip.xyna.xnwh.persistence.Command;
 import com.gip.xyna.xnwh.persistence.ODS;
 import com.gip.xyna.xnwh.persistence.ODSConnectionType;
+import com.gip.xyna.xnwh.persistence.Parameter;
+import com.gip.xyna.xnwh.persistence.PersistenceLayerException;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceConfigurationChangeListener;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceManagement;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceSynchronizer;
+import com.gip.xyna.xnwh.xclusteringservices.WarehouseRetryExecutableNoResult;
+import com.gip.xyna.xnwh.xclusteringservices.WarehouseRetryExecutor;
 import com.gip.xyna.xprc.XynaProcessing;
+import com.gip.xyna.xprc.xprcods.orderarchive.OrderInstanceBackup.BackupCause;
 import com.gip.xyna.xprc.xprcods.orderarchive.orderbackuphelper.OrderStartupAndMigrationManagement;
 
 
@@ -76,6 +82,31 @@ public class OrderBackupManagement extends Section {
     if(sharedResourceConfigured) {
       sharedResourceProcessing.stop();
     }
+  }
+
+
+  /**
+   * Publish already backed-up waiting orders after graceful shutdown has terminated processing.
+   * Only the backup cause is changed; serialized orders and optional audit details remain untouched.
+   * Allows other factories to take over orders.
+   */
+  public void publishOrdersForTakeover() throws PersistenceLayerException {
+    if (!sharedResourceConfigured) {
+      return;
+    }
+
+    long bootCntId = XynaFactory.getInstance().getBootCntId();
+    WarehouseRetryExecutableNoResult publish = con -> {
+      String sql = "update " + OrderInstanceBackup.TABLE_NAME + " set " + OrderInstanceBackup.COL_BACKUP_CAUSE + " = ?"
+          + " where " + OrderInstanceBackup.COL_BOOTCNTID + " = ?"
+          + " and " + OrderInstanceBackup.COL_ID + " = " + OrderInstanceBackup.COL_ROOT_ID
+          + " and (" + OrderInstanceBackup.COL_BACKUP_CAUSE + " = ? or " + OrderInstanceBackup.COL_BACKUP_CAUSE + " = ?)";
+      con.executeDML(con.prepareCommand(new Command(sql, OrderInstanceBackup.TABLE_NAME)),
+                     new Parameter(BackupCause.SHUTDOWN.toString(), bootCntId,
+                                   BackupCause.ACKNOWLEDGED.toString(), BackupCause.WAITING_FOR_CAPACITY.toString()));
+    };
+    WarehouseRetryExecutor.buildCriticalExecutor().connection(ODSConnectionType.DEFAULT)
+        .storable(OrderInstanceBackup.class).execute(publish);
   }
 
 

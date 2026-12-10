@@ -31,13 +31,52 @@
 
     <property name="trigger.name" value="Http" />
     <property name="filter.name" value="McpServerFilter" />
+    <property name="deploy.sharedlibs" value="Jackson" />
+
+    <pathconvert targetos="unix" property="deploy.jars" pathsep=" ">
+        <path>
+            <pathelement location="./lib/${mdm.xml.name}.jar" />
+            <fileset dir="${basedir}/lib">
+                <include name="*.jar" />
+                <exclude name="jackson-core-*.jar" />
+                <exclude name="jackson-databind-*.jar" />
+                <exclude name="jackson-annotations-*.jar" />
+            </fileset>
+        </path>
+        <map from="${basedir}/lib" to="${revision.dir}/saved/filter/${mdm.xml.name}" />
+    </pathconvert>
 
     <target name="prepareLibs" description="Prepare Libs">
+        <delete>
+            <fileset dir="${base.lib.dir}" includes="jackson-core-*.jar,jackson-databind-*.jar,jackson-annotations-*.jar" />
+        </delete>
+        <ant antfile="build.xml" target="build" inheritAll="false" dir="${root.dir}/modules/xfmg/json/sharedlib/Jackson">
+            <property name="target.dir" value="${basedir}/lib/xyna" />
+        </ant>
         <ant antfile="build.xml" target="build" inheritAll="false" dir="${root.dir}/modules/xact/http/triggerimpl/HTTPTrigger">
             <property name="target.dir" value="${basedir}/lib/xyna" />
         </ant>
     </target>
 
     <import file="${root.dir}/installation/build/buildFilter.xml" />
+
+    <target name="test" depends="build" description="Run MCP filter unit tests">
+        <mkdir dir="${basedir}/classes/test" />
+        <path id="test.classpath">
+            <pathelement location="${basedir}/classes" />
+            <fileset dir="${base.lib.dir}" includes="**/*.jar" />
+        </path>
+        <javaCompile srcdir="${basedir}/test" destdir="${basedir}/classes/test">
+            <classpath refid="test.classpath" />
+        </javaCompile>
+        <java classname="org.junit.runner.JUnitCore" fork="true" failonerror="true">
+            <classpath>
+                <path refid="test.classpath" />
+                <pathelement location="${basedir}/classes/test" />
+            </classpath>
+            <arg value="com.gip.xyna.xact.filter.McpRequestPolicyTest" />
+            <arg value="com.gip.xyna.xact.filter.McpTokenAuthenticationTest" />
+        </java>
+    </target>
 
 </project>
