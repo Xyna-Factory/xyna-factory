@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "command": { "type": "string", "description": "Name of the CLI command" },
+    "args": {
+      "type": "array",
+      "description": "CLI arguments as separate tokens; no shell parsing is performed",
+      "items": { "type": "string" }
+    }
+  },
+  "required": ["command", "args"],
+  "additionalProperties": false
+}
