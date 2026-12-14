@@ -18,9 +18,7 @@
 package com.gip.xyna.xmcp.xfcli.scriptentry;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -29,7 +27,6 @@ import java.util.zip.ZipOutputStream;
 import org.w3c.dom.Document;
 
 import com.gip.xyna.FileUtils;
-import com.gip.xyna.FileUtils.FileInputStreamCreator;
 import com.gip.xyna.xfmg.xfctrl.appmgmt.ApplicationXmlEntry;
 import com.gip.xyna.xprc.xfractwfe.generation.XMLUtils;
 import com.gip.xyna.xmcp.xfcli.scriptentry.util.ApplicationData;
@@ -105,23 +102,14 @@ public class BuildApplicationStub {
     File applicationOutputFile = Path.of(baseDir, "deploy", appName + "." + versionName + "_stub.app").toFile();
     StubFileCreator creator = new StubFileCreator();
     Path xmomPath = Path.of(baseDir, "XMOM");
-    ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(applicationOutputFile));
-    try {
-      FileUtils.zipDir(xmomPath.toFile(), zos, new File(baseDir), null, null, new FileInputStreamCreator() {
-        
-        public InputStream create(File f) throws FileNotFoundException {
-            return creator.createStubForFile(f, xmomEntries);
-        }
-  
-      });
-  
+    try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(applicationOutputFile))){
+      FileUtils.zipDir(xmomPath.toFile(), zos, new File(baseDir), null, null, f -> creator.createStubForFile(f, xmomEntries));
       ZipEntry ze = new ZipEntry(ApplicationManagementImpl.XML_APPLICATION_FILENAME);
       zos.putNextEntry(ze);
       Document doc = appEntry.buildXmlDocument();
+      doc.getDocumentElement().setAttribute("factoryVersion", "CURRENT_VERSION");
       XMLUtils.saveDomToOutputStream(zos, doc);
       zos.flush();
-    } finally {
-      zos.close();
     }
   }
 }
