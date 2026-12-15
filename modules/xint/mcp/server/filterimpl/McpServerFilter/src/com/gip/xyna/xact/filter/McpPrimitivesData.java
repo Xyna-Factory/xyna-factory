@@ -32,7 +32,6 @@ import com.gip.xyna.CentralFactoryLogging;
 import com.gip.xyna.XynaFactory;
 import com.gip.xyna.xdev.xfractmod.xmdm.GeneralXynaObject;
 import com.gip.xyna.xdev.xfractmod.xmdm.XynaObject;
-import com.gip.xyna.xfmg.xfctrl.classloading.ClassLoaderDispatcher;
 import com.gip.xyna.xprc.xfractwfe.generation.DOM;
 import com.gip.xyna.xprc.xfractwfe.generation.GenerationBase;
 import com.gip.xyna.xprc.xfractwfe.generation.GenerationBaseCache;
@@ -53,8 +52,8 @@ public class McpPrimitivesData {
   private final List<Resource> resources;
 
 
-  public McpPrimitivesData(long revision) {
-    Collection<MCPPrimitivesProvider> providers = findProviders(revision);
+  public McpPrimitivesData(long mcpFilterRevision) {
+    Collection<MCPPrimitivesProvider> providers = findProviders(mcpFilterRevision);
     List<Tool> tmpTools = new ArrayList<>();
     List<Prompt> tmpPrompts = new ArrayList<>();
     List<Resource> tmpResources = new ArrayList<>();
@@ -73,7 +72,7 @@ public class McpPrimitivesData {
     resources = tmpResources;
 
     if (logger.isDebugEnabled()) {
-      logger.debug("Created/Updated available mcp primitives for revision " + revision);
+      logger.debug("Created/Updated available mcp primitives for revision " + mcpFilterRevision);
     }
 
   }
@@ -82,9 +81,9 @@ public class McpPrimitivesData {
   private List<MCPPrimitivesProvider> findProviders(long revision) {
     List<MCPPrimitivesProvider> result = new ArrayList<>();
     Set<GenerationBase> subtypes = searchForSubtypes(MCPPrimitivesProvider.class.getCanonicalName(), revision);
-
+    Set<Long> visibleRevisions = XynaFactory.getInstance().getFactoryManagement().getXynaFactoryControl().getRuntimeContextDependencyManagement().getDependencies(revision);
     for (GenerationBase subType : subtypes) {
-      if (!subType.isAbstract()) {
+      if (!subType.isAbstract() && visibleRevisions.contains(subType.getRevision())) {
         GeneralXynaObject obj = XynaObject.instantiate(subType.getOriginalFqName(), true, revision);
         if (!(obj instanceof MCPPrimitivesProvider)) {
           continue;
@@ -99,19 +98,13 @@ public class McpPrimitivesData {
 
   private Set<GenerationBase> searchForSubtypes(String instanceDatatype, long revision) {
     try {
-      DOM dom = DOM.generateUncachedInstance(instanceDatatype, true, getMcpRevision(revision));
+      DOM dom = DOM.generateUncachedInstance(instanceDatatype, true, revision);
       dom.parseGeneration(true, true);
       return dom.getSubTypes(new GenerationBaseCache());
     } catch (Exception e) {
       logger.warn("Error occured while searching in revision.", e);
       return new HashSet<GenerationBase>();
     }
-  }
-
-
-  private Long getMcpRevision(long revision) throws Exception {
-    ClassLoaderDispatcher cld = XynaFactory.getInstance().getFactoryManagement().getXynaFactoryControl().getClassLoaderDispatcher();
-    return cld.getMDMClassLoader(MCPPrimitivesProvider.class.getCanonicalName(), revision).getRevision();
   }
 
 

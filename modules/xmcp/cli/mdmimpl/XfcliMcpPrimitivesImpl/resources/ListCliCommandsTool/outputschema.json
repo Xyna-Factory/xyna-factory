@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "description": { "type": "string" }
+            },
+            "required": ["name", "description"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["commands"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": { "error": { "type": "string" } },
+      "required": ["error"],
+      "additionalProperties": false
+    }
+  ]
+}
