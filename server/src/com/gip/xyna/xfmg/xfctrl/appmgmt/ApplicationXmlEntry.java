@@ -1746,16 +1746,18 @@ public class ApplicationXmlEntry {
     protected String name;
     protected int cardinality;
     protected CapacityManagement.State state;
+    protected boolean isLocal;
 
     public CapacityXmlEntry(boolean isImplicitDependency) {
       super(isImplicitDependency);
     }
     
-    protected CapacityXmlEntry(boolean isImplicitDependency, String name, int cardinality, CapacityManagement.State state) {
+    protected CapacityXmlEntry(boolean isImplicitDependency, String name, int cardinality, CapacityManagement.State state, boolean local) {
       super(isImplicitDependency);
       this.name = name;
       this.cardinality = cardinality;
       this.state = state;
+      this.isLocal = local;
     }
 
     public String getName() {
@@ -1771,11 +1773,16 @@ public class ApplicationXmlEntry {
       return state;
     }
 
+    public boolean isLocal() {
+      return isLocal;
+    }
+
     @Override
     public int hashCode() {
       final int prime = 31;
       int result = super.hashCode();
       result = prime * result + cardinality;
+      result = prime * result + (isLocal ? 1231 : 1237);
       result = prime * result + ((name == null) ? 0 : name.hashCode());
       result = prime * result + ((state == null) ? 0 : state.hashCode());
       return result;
@@ -1791,6 +1798,8 @@ public class ApplicationXmlEntry {
         return false;
       CapacityXmlEntry other = (CapacityXmlEntry) obj;
       if (cardinality != other.cardinality)
+        return false;
+      if (isLocal != other.isLocal)
         return false;
       if (name == null) {
         if (other.name != null)

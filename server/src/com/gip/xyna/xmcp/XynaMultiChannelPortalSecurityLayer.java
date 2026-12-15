@@ -840,11 +840,18 @@ public class XynaMultiChannelPortalSecurityLayer extends XynaMultiChannelPortal 
     return super.listWorkflows();
   }
 
+  @Deprecated
   public boolean addCapacity(String name, int cardinality, CapacityManagement.State state, Role role)
+                  throws XynaException {
+    return addCapacity(name, cardinality, state, false, role);
+  }
+
+
+  public boolean addCapacity(String name, int cardinality, CapacityManagement.State state, boolean local, Role role)
                   throws XynaException {
     String scopedRight = getUserManagement().getScopedRight(ScopedRight.CAPACITY, Action.insert);
     checkScopedRights(scopedRight, role);
-    return super.addCapacity(name, cardinality, state);
+    return super.addCapacity(name, cardinality, state, local);
   }
 
 

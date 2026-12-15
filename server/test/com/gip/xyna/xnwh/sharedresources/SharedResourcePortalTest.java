@@ -26,6 +26,8 @@ import java.util.function.Function;
 
 import com.gip.xyna.xnwh.sharedresources.VersionedSharedResourceDefinitionTest.CurrentValue;
 import com.gip.xyna.xnwh.sharedresources.VersionedSharedResourceDefinitionTest.PreviousValue;
+import com.gip.xyna.xprc.xsched.capacities.CMSharedResource;
+import com.gip.xyna.xprc.xsched.capacities.CMSharedResource.SharedResourceCapacity;
 
 import junit.framework.TestCase;
 
@@ -61,6 +63,36 @@ public class SharedResourcePortalTest extends TestCase {
     assertSuccess(portal.create(definition, Arrays.asList(new SharedResourceInstance<>("new", null, "value"))));
     assertEquals(3, read("new").getVersion());
     assertNull(read("new").getCreated());
+  }
+
+  public void testCapacityFormatsAcrossCompatibilityModeChanges() {
+    SharedResourceDefinition<SharedResourceCapacity> capacityDefinition = CMSharedResource.XYNA_CAP_SR_DEF;
+    String path = capacityDefinition.getPath();
+    portal.configureSharedResource(path, synchronizer, true);
+    assertSuccess(portal.create(capacityDefinition,
+        Arrays.asList(new SharedResourceInstance<>("legacy", 42L, new SharedResourceCapacity(5, "ACTIVE")))));
+
+    SharedResourceInstance<SharedResourceCapacity> legacy = portal.read(capacityDefinition, Arrays.asList("legacy")).getResources().get(0);
+    assertEquals(0, legacy.getVersion());
+    assertFalse(legacy.getValue().local);
+
+    portal.configureSharedResource(path, synchronizer, false);
+    assertSuccess(portal.update(capacityDefinition, Arrays.asList("legacy"), old -> old));
+    SharedResourceCapacity local = new SharedResourceCapacity(3, "ACTIVE");
+    local.local = true;
+    assertSuccess(portal.create(capacityDefinition, Arrays.asList(new SharedResourceInstance<>("current", 43L, local))));
+    assertEquals(1, portal.read(capacityDefinition, Arrays.asList("legacy")).getResources().get(0).getVersion());
+
+    portal.configureSharedResource(path, synchronizer, true);
+    assertSuccess(portal.update(capacityDefinition, Arrays.asList("current"), old -> old));
+    SharedResourceInstance<SharedResourceCapacity> current =
+        portal.read(capacityDefinition, Arrays.asList("current")).getResources().get(0);
+    assertEquals(1, current.getVersion());
+    assertTrue(current.getValue().local);
+    SharedResourceRequestResult<SharedResourceCapacity> unsupported =
+        portal.create(capacityDefinition, Arrays.asList(new SharedResourceInstance<>("unsupported", 44L, local)));
+    assertFalse(unsupported.isSuccess());
+    assertTrue(unsupported.getException() instanceof IllegalArgumentException);
   }
 
   public void testCompatibilityUpdatesPreserveEachStoredVersion() {

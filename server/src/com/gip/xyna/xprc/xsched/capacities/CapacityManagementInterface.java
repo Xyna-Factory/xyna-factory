@@ -110,7 +110,18 @@ public interface CapacityManagementInterface {
   public boolean forceFreeCapacities(long orderId);
 
   
-  public boolean addCapacity(String name, int cardinality, State state) throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException;
+  /**
+   * @deprecated Use {@link #addCapacity(String, int, State, boolean)} to specify the capacity scope.
+   */
+  @Deprecated
+  public default boolean addCapacity(String name, int cardinality, State state)
+      throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException {
+    return addCapacity(name, cardinality, state, false);
+  }
+
+
+  public boolean addCapacity(String name, int cardinality, State state, boolean local)
+      throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException;
 
   /**
    * Change the name of a capacity

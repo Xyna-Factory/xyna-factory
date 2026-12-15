@@ -96,7 +96,7 @@ public class SharedResourcePortal {
         return s.create(resource, data);
       }
       VersionedSharedResourceDefinition<?> versioned = (VersionedSharedResourceDefinition<?>) resource;
-      byte version = compatibilityMode ? versioned.getPreviousVersion() : versioned.getCurrentVersion();
+      byte version = versioned.getWriteVersion(compatibilityMode);
       List<SharedResourceInstance<T>> versionedData =
           data.stream().map(instance -> withVersion(instance, version)).collect(Collectors.toList());
       return s.create(resource, versionedData);

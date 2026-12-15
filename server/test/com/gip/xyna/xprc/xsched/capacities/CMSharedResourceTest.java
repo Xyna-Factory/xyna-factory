@@ -17,8 +17,12 @@
  */
 package com.gip.xyna.xprc.xsched.capacities;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertThrows;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,6 +96,87 @@ public class CMSharedResourceTest extends TestCase {
 
   private static Capacity cap(String name, int cardinality) {
     return new Capacity(name, cardinality);
+  }
+
+  @SuppressWarnings("deprecation")
+  public void testLegacyAddCapacityDefaultsToGlobal() throws Exception {
+    List<Boolean> flags = new ArrayList<>();
+    CapacityManagementInterface implementation = new CMUnsupported(null, CMUnsupported.Cause.Unitialized) {
+      @Override
+      public boolean addCapacity(String name, int cardinality, State state, boolean local) {
+        flags.add(local);
+        return true;
+      }
+    };
+
+    assertTrue(implementation.addCapacity("old", 2, State.ACTIVE));
+    assertTrue(implementation.addCapacity("new", 3, State.ACTIVE, true));
+    assertEquals(List.of(false, true), flags);
+  }
+
+  public void testLocalFlagIsPreservedOnCapacityCreation() throws Exception {
+    assertTrue(cm.addCapacity("local-request", 3, State.ACTIVE, true));
+    assertTrue(store.get("local-request").local);
+  }
+
+  public void testCapacityInformationReflectsStoredLocalFlag() {
+    store.add("global", 3, State.ACTIVE);
+    store.add("local", 5, State.DISABLED);
+    store.get("local").local = true;
+
+    assertFalse(cm.getCapacityInformation("global").isLocal());
+    assertTrue(cm.getCapacityInformation("local").isLocal());
+    Map<String, Boolean> flags = new LinkedHashMap<>();
+    cm.listCapacities().forEach(info -> flags.put(info.getName(), info.isLocal()));
+    assertEquals(Map.of("global", false, "local", true), flags);
+  }
+
+  public void testLegacyCapacityBytesPreserveAllocationsInBothDirections() throws Exception {
+    byte[] legacyBytes = Base64.getDecoder().decode("AQoGDQIBVA4CTGVnYWN5T3JkZfICAkFDVElWxQ==");
+    SharedResourceInstance<SharedResourceCapacity> instance =
+        CMSharedResource.XYNA_CAP_SR_DEF.deserialize(legacyBytes, "capacity", 42L, (byte) 0);
+    SharedResourceCapacity capacity = instance.getValue();
+
+    assertEquals(5, capacity.cardinality);
+    assertEquals(3, capacity.inuse);
+    assertEquals("ACTIVE", capacity.stateString);
+    assertFalse(capacity.local);
+    assertEquals(1, capacity.orders.size());
+    Object order = capacity.orders.get(42L);
+    assertNotNull(order);
+    for (String fieldName : new String[] { "orderType", "capacityInstances", "transferableCapacityInstances",
+                                           "receivedTransferableCapacityInstances" }) {
+      Field field = order.getClass().getDeclaredField(fieldName);
+      field.setAccessible(true);
+      assertEquals(fieldName.equals("orderType") ? "LegacyOrder" : Integer.valueOf(1), field.get(order));
+    }
+    assertArrayEquals(legacyBytes, CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 0));
+    SharedResourceCapacity upgraded = CMSharedResource.XYNA_CAP_SR_DEF
+        .deserialize(CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 1), "capacity", 42L, (byte) 1).getValue();
+    assertFalse(upgraded.local);
+    assertArrayEquals(legacyBytes, CMSharedResource.XYNA_CAP_SR_DEF.serialize(upgraded, (byte) 0));
+    assertEquals(0, instance.getVersion());
+  }
+
+
+  public void testCurrentCapacityFormatPreservesLocalAndRejectsLegacyDowngrade() {
+    SharedResourceCapacity capacity = new SharedResourceCapacity(5, "ACTIVE");
+    capacity.local = true;
+    SharedResourceCapacity restored = CMSharedResource.XYNA_CAP_SR_DEF
+        .deserialize(CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 1), "capacity", 42L, (byte) 1).getValue();
+
+    assertTrue(restored.local);
+    assertEquals(5, restored.cardinality);
+    assertEquals("ACTIVE", restored.stateString);
+    assertTrue(CMSharedResource.copy(restored).local);
+    assertThrows(IllegalArgumentException.class, () -> CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 0));
+  }
+
+  public void testRenamePreservesLocalFlag() {
+    store.add("old", 5, State.ACTIVE);
+    store.get("old").local = true;
+    assertTrue(cm.changeCapacityName("old", "new"));
+    assertTrue(store.get("new").local);
   }
 
 

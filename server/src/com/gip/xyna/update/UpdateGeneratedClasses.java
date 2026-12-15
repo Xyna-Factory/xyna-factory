@@ -1762,7 +1762,7 @@ public class UpdateGeneratedClasses {
                   }
 
 
-                  public boolean addCapacity(String string, int cardinality, State enumState)
+                  public boolean addCapacity(String string, int cardinality, State enumState, boolean local)
                       throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException {
                     return false;
                   }

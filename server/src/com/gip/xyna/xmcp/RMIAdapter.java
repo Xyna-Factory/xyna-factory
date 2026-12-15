@@ -34,7 +34,7 @@ import com.gip.xyna.xact.rmi.RMIConnectionFailureException;
  * codebeispiel:
  * <code>
  *  RMIAdapter rmiAdapter = new RMIAdapter("localhost", 1099, "TestUser", "TestPass");
-    rmiAdapter.getRmiInterface().addCapacity(rmiAdapter.getUserName(), rmiAdapter.getPasswordHashed(), "mycap", 5, State.ACTIVE);
+    rmiAdapter.getRmiInterface().addCapacity(rmiAdapter.getUserName(), rmiAdapter.getPasswordHashed(), "mycap", 5, State.ACTIVE, false);
  * </code>
  */
 public class RMIAdapter extends GenericRMIAdapter<XynaRMIChannel> {

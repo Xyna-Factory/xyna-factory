@@ -43,11 +43,14 @@ import com.gip.xyna.XynaFactory;
 import com.gip.xyna.utils.exceptions.XynaException;
 import com.gip.xyna.xnwh.exceptions.XNWH_SharedResourceInstanceAlreadyExists;
 import com.gip.xyna.xnwh.exceptions.XNWH_SharedResourceInstanceDoesNotExist;
+import com.gip.xyna.xnwh.sharedresources.ConvertingSharedResourceDefinition;
 import com.gip.xyna.xnwh.sharedresources.KryoSerializedSharedResourceDefinition;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceDefinition;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceInstance;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceManagement;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceRequestResult;
+import com.gip.xyna.xnwh.sharedresources.SharedResourceSynchronizer;
+import com.gip.xyna.xnwh.sharedresources.VersionedSharedResourceDefinition;
 import com.gip.xyna.xprc.XynaOrderServerExtension;
 import com.gip.xyna.xprc.exceptions.XPRC_CAPACITY_ALREADY_DEFINED;
 import com.gip.xyna.xprc.exceptions.XPRC_ChangeCapacityCardinalityFailedTooManyInuse_TryAgain;
@@ -69,9 +72,20 @@ import com.gip.xyna.xprc.xsched.scheduling.OrderInformation;
 
 public class CMSharedResource implements CapacityManagementInterface {
 
-  public static final SharedResourceDefinition<SharedResourceCapacity> XYNA_CAP_SR_DEF =
-      new KryoSerializedSharedResourceDefinition<>(CapacityManagement.XYNA_CAPACITY_SR, SharedResourceInstance.LEGACY_VERSION,
+  private static final byte CAPACITY_V0_VERSION = SharedResourceInstance.LEGACY_VERSION;
+  private static final byte CAPACITY_V1_VERSION = 1;
+  private static final SharedResourceDefinition<SharedResourceCapacity> CAPACITY_V0_DEFINITION =
+      new ConvertingSharedResourceDefinition<>(
+          new KryoSerializedSharedResourceDefinition<>(CapacityManagement.XYNA_CAPACITY_SR, CAPACITY_V0_VERSION,
+                                                       SharedResourceCapacityV0.class, Map.class, HashMap.class, Order.class),
+          CMSharedResource::fromV0, CMSharedResource::toV0);
+  private static final SharedResourceDefinition<SharedResourceCapacity> CAPACITY_V1_DEFINITION =
+      new KryoSerializedSharedResourceDefinition<>(CapacityManagement.XYNA_CAPACITY_SR, CAPACITY_V1_VERSION,
                                                    SharedResourceCapacity.class, Map.class, HashMap.class, Order.class);
+
+  private static final VersionedSharedResourceDefinition<SharedResourceCapacity> VERSIONED_CAPACITY_DEFINITION =
+      new VersionedSharedResourceDefinition<>(CAPACITY_V0_VERSION, CAPACITY_V0_DEFINITION, CAPACITY_V1_VERSION, CAPACITY_V1_DEFINITION);
+  public static final SharedResourceDefinition<SharedResourceCapacity> XYNA_CAP_SR_DEF = VERSIONED_CAPACITY_DEFINITION;
 
   private static final Logger logger = CentralFactoryLogging.getLogger(CMSharedResource.class);
   static final XynaPropertyDuration KNOWN_STATES_MAX_AGE =
@@ -116,6 +130,18 @@ public class CMSharedResource implements CapacityManagementInterface {
     this.knownStatesMaxAge = knownStatesMaxAge;
     this.clock = clock;
     consistencyMgmt = new CMSharedResourceConsistencyManagement(this::processFreecapacityRequest);
+  }
+
+  public static SharedResourceRequestResult<SharedResourceCapacity> copyCapacitiesTo(
+      SharedResourceSynchronizer synchronizer, List<CapacityInformation> capacities, boolean compatibilityMode) {
+    List<SharedResourceInstance<SharedResourceCapacity>> data = new ArrayList<>();
+    long now = System.currentTimeMillis();
+    byte version = VERSIONED_CAPACITY_DEFINITION.getWriteVersion(compatibilityMode);
+    for (CapacityInformation info : capacities) {
+      SharedResourceCapacity value = new SharedResourceCapacity(info.getCardinality(), info.getState().toString());
+      data.add(new SharedResourceInstance<>(info.getName(), now, value, version));
+    }
+    return synchronizer.create(XYNA_CAP_SR_DEF, data);
   }
 
 
@@ -270,6 +296,7 @@ public class CMSharedResource implements CapacityManagementInterface {
     }
     SharedResourceCapacity copy = new SharedResourceCapacity(value.cardinality, value.stateString);
     copy.inuse = value.inuse;
+    copy.local = value.local;
     if (value.orders != null) {
       for (Entry<Long, Order> entry : value.orders.entrySet()) {
         copy.orders.put(entry.getKey(), entry.getValue() == null ? null : entry.getValue().copy());
@@ -727,7 +754,7 @@ public class CMSharedResource implements CapacityManagementInterface {
 
 
   @Override
-  public boolean addCapacity(String name, int cardinality, State state) throws XPRC_CAPACITY_ALREADY_DEFINED {
+  public boolean addCapacity(String name, int cardinality, State state, boolean local) throws XPRC_CAPACITY_ALREADY_DEFINED {
     assertCapacityName(name);
     assertCapacityCardinality(cardinality);
 
@@ -737,6 +764,7 @@ public class CMSharedResource implements CapacityManagementInterface {
     value.inuse = 0;
     value.orders = new HashMap<>();
     value.stateString = state.toString();
+    value.local = local;
     SharedResourceInstance<SharedResourceCapacity> instance = new SharedResourceInstance<>(name, now, value);
     SharedResourceRequestResult<SharedResourceCapacity> createResult = create(List.of(instance));
     if (!createResult.isSuccess() && createResult.getException() instanceof XNWH_SharedResourceInstanceAlreadyExists) {
@@ -769,6 +797,7 @@ public class CMSharedResource implements CapacityManagementInterface {
       newInstance.getValue().inuse = currentResource.getValue().inuse;
       newInstance.getValue().orders = currentResource.getValue().orders;
       newInstance.getValue().stateString = currentResource.getValue().stateString;
+      newInstance.getValue().local = currentResource.getValue().local;
       currentResource.getValue().stateString = State.DISABLED.toString();
       return new SharedResourceInstance<SharedResourceCapacity>(currentResource.getId(), currentResource.getCreated(), currentResource.getValue());
     };
@@ -883,7 +912,7 @@ public class CMSharedResource implements CapacityManagementInterface {
     int cardinality = instance.cardinality;
     int inuse = instance.inuse;
     State state = State.valueOf(instance.stateString);
-    return new CapacityInformation(capName, cardinality, inuse, state);
+    return new CapacityInformation(capName, cardinality, inuse, state, instance.local);
   }
 
 
@@ -948,7 +977,7 @@ public class CMSharedResource implements CapacityManagementInterface {
       int inuse = entry.getValue().inuse;
       int cardinality = entry.getValue().cardinality;
       State state = State.valueOf(entry.getValue().stateString);
-      result.add(new CapacityInformation(name, cardinality, inuse, state));
+      result.add(new CapacityInformation(name, cardinality, inuse, state, entry.getValue().local));
     }
     return result;
   }
@@ -1007,12 +1036,55 @@ public class CMSharedResource implements CapacityManagementInterface {
     int allocations;
   }
 
+  private static SharedResourceCapacity fromV0(SharedResourceCapacityV0 value) {
+    if (value == null) {
+      return null;
+    }
+    SharedResourceCapacity converted = new SharedResourceCapacity();
+    converted.cardinality = value.cardinality;
+    converted.inuse = value.inuse;
+    converted.stateString = value.stateString;
+    converted.orders = value.orders;
+    return converted;
+  }
+
+
+  private static SharedResourceCapacityV0 toV0(SharedResourceCapacity value) {
+    if (value == null) {
+      return null;
+    }
+    if (value.local) {
+      throw new IllegalArgumentException("Version 0 cannot represent a local capacity");
+    }
+    SharedResourceCapacityV0 converted = new SharedResourceCapacityV0();
+    converted.cardinality = value.cardinality;
+    converted.inuse = value.inuse;
+    converted.stateString = value.stateString;
+    converted.orders = value.orders;
+    return converted;
+  }
+
+
+  public static class SharedResourceCapacityV0 {
+
+    public int cardinality;
+    public int inuse;
+    public String stateString;
+    public Map<Long, Order> orders;
+
+    public SharedResourceCapacityV0() {
+      orders = new HashMap<>();
+    }
+  }
+
+
   public static class SharedResourceCapacity {
 
     public int cardinality;
     public int inuse;
     public String stateString;
     public Map<Long, Order> orders;
+    public boolean local;
 
     public SharedResourceCapacity() {
       orders = new HashMap<>();

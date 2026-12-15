@@ -20,4 +20,5 @@
   <Argument Name="name" Description="The name of the capacity to be added"/>
   <Argument Name="cardinality" Description="The cardinality must be non-negative"/>
   <Argument Name="state" Description="Valid values for state: 'ACTIVE' and 'DISABLED'" Optional="true"/>
+  <BoolOption Name="l" LongName="local" Description="Request a local capacity" Optional="true"/>
 </XynaCommandLineCommand>

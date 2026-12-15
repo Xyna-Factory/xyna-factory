@@ -180,8 +180,8 @@ public class CapacityManagementTest extends TestCase {
     int capNum = cm.listCapacities().size();
 
     try {
-      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED);
+      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Could not add capacity: " + e.getMessage());
@@ -210,8 +210,8 @@ public class CapacityManagementTest extends TestCase {
     // int capNum = cm.listCapacities().size();
 
     try {
-      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.ACTIVE);
+      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.ACTIVE, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Could not add capacity: " + e.getMessage());
@@ -229,8 +229,8 @@ public class CapacityManagementTest extends TestCase {
     int capNum = cm.listCapacities().size();
     try {
       // check two entries to make sure that it does not just work for the special case with one capacity
-      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED);
+      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Could not add capacity: " + e.getMessage());
@@ -263,7 +263,7 @@ public class CapacityManagementTest extends TestCase {
     boolean failed = false;
 
     try {
-      cm.addCapacity(null, 1, CapacityManagement.State.ACTIVE);
+      cm.addCapacity(null, 1, CapacityManagement.State.ACTIVE, false);
       failed = true;
     } catch (IllegalArgumentException e) {
       // this is supposed to happen so do nothing
@@ -275,7 +275,7 @@ public class CapacityManagementTest extends TestCase {
     assertFalse(CapacityManagement.class.getSimpleName() + " did not reject name <null>", failed);
 
     try {
-      cm.addCapacity("testCapacity", -1, CapacityManagement.State.ACTIVE);
+      cm.addCapacity("testCapacity", -1, CapacityManagement.State.ACTIVE, false);
       failed = true;
     } catch (IllegalArgumentException e) {
       // this is supposed to happen so do nothing
@@ -292,8 +292,8 @@ public class CapacityManagementTest extends TestCase {
   public void testChangeCapacityName() throws XynaException {
     int capNum = cm.listCapacities().size();
     try {
-      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED);
+      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Could not add capacity: " + e.getMessage());
@@ -360,8 +360,8 @@ public class CapacityManagementTest extends TestCase {
   public void testChangeCapacityCardinalityAndState() throws XynaException {
     int capNum = cm.listCapacities().size();
     try {
-      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED);
+      cm.addCapacity("testCapacity1", 100, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCapacity2", 200, CapacityManagement.State.DISABLED, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Could not add capacity: " + e.getMessage());
@@ -439,9 +439,9 @@ public class CapacityManagementTest extends TestCase {
       fail(CapacityManagement.class.getSimpleName() + " did not reject capacity allocation for undefined capacities");
 
     try {
-      cm.addCapacity("testCap1", 100, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCap2", 50, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCap3", 75, CapacityManagement.State.ACTIVE);
+      cm.addCapacity("testCap1", 100, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCap2", 50, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCap3", 75, CapacityManagement.State.ACTIVE, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Unexpected error when adding capacity: " + e.getMessage());
@@ -518,7 +518,7 @@ public class CapacityManagementTest extends TestCase {
 
 
     try {
-      cm.addCapacity("testCap4", 10, CapacityManagement.State.DISABLED);
+      cm.addCapacity("testCap4", 10, CapacityManagement.State.DISABLED, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail(e.getMessage());
@@ -570,9 +570,9 @@ public class CapacityManagementTest extends TestCase {
 
 
     try {
-      cm.addCapacity("testCap1", 100, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCap2", 50, CapacityManagement.State.ACTIVE);
-      cm.addCapacity("testCap3", 75, CapacityManagement.State.ACTIVE);
+      cm.addCapacity("testCap1", 100, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCap2", 50, CapacityManagement.State.ACTIVE, false);
+      cm.addCapacity("testCap3", 75, CapacityManagement.State.ACTIVE, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Unexpected error when adding capacity: " + e.getMessage());
@@ -665,7 +665,7 @@ public class CapacityManagementTest extends TestCase {
   public void testRemoveRenameReduceUsedCapacity() throws XynaException {
     try {
       // create capacity with 100 slots
-      cm.addCapacity("testCapacity", 100, CapacityManagement.State.ACTIVE);
+      cm.addCapacity("testCapacity", 100, CapacityManagement.State.ACTIVE, false);
     } catch (XynaException e) {
       e.printStackTrace();
       fail("Could not add capacity: " + e.getMessage());
@@ -751,7 +751,7 @@ public class CapacityManagementTest extends TestCase {
   public void testVetoRollbackDuringCapacityAquisition() throws PersistenceLayerException {
     String DISABLED_CAPACITY_NAME = "testCapacity";
     try {
-      cm.addCapacity(DISABLED_CAPACITY_NAME, 10, CapacityManagement.State.DISABLED);
+      cm.addCapacity(DISABLED_CAPACITY_NAME, 10, CapacityManagement.State.DISABLED, false);
     } catch (Exception e) {
       e.printStackTrace();
       fail("Could not add capacity: " + e.getMessage());

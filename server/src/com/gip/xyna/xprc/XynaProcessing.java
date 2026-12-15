@@ -480,9 +480,9 @@ public class XynaProcessing extends XynaProcessingBase {
   }
 
 
-  public boolean addCapacity(String name, int cardinality, CapacityManagement.State state)
+  public boolean addCapacity(String name, int cardinality, CapacityManagement.State state, boolean local)
       throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException {
-    return getXynaScheduler().getCapacityManagement().addCapacity(name, cardinality, state);
+    return getXynaScheduler().getCapacityManagement().addCapacity(name, cardinality, state, local);
   }
 
 

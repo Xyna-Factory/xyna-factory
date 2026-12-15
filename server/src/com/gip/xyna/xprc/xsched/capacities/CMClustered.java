@@ -513,7 +513,7 @@ public class CMClustered extends CMAbstract implements ClusteredCapacityManageme
           cardinality += ci.getCardinality();
           inuse += ci.getInuse();
         }
-        return new CapacityInformation(capacityName, cardinality, inuse, ciList.get(0).getState() );
+        return new CapacityInformation(capacityName, cardinality, inuse, ciList.get(0).getState(), ciList.get(0).isLocal());
       } finally {
         cacheLock.unlock();
       }

@@ -1537,8 +1537,9 @@ public class XynaMultiChannelPortal extends XynaMultiChannelPortalBase {
   }
 
 
-  public boolean addCapacity(String name, int cardinality, CapacityManagement.State state) throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException {
-    return getXynaProcessingPortal().addCapacity(name, cardinality, state);
+  public boolean addCapacity(String name, int cardinality, CapacityManagement.State state, boolean local)
+      throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException {
+    return getXynaProcessingPortal().addCapacity(name, cardinality, state, local);
   }
 
 

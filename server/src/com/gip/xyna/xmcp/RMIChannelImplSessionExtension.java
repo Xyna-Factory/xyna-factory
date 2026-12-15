@@ -900,7 +900,7 @@ public class RMIChannelImplSessionExtension extends RMIChannelImpl implements Xy
 
   public boolean sessionAddCapacity(String sessionid, String token, String name, int cardinality, State state)
                   throws RemoteException {
-    return addCapacityInternally(name, cardinality, state, authenticateSession(sessionid, token, true));
+    return addCapacityInternally(name, cardinality, state, false, authenticateSession(sessionid, token, true));
   }
 
 

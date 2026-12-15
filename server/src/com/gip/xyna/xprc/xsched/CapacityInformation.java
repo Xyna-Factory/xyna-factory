@@ -30,14 +30,20 @@ public class CapacityInformation implements Serializable {
   private int cardinality;
   private int inuse;
   private CapacityManagement.State state;
+  private boolean local;
   public int binding; //FIXME package private, damit in CapacityManagement verwendbar, aber nicht von außen sichtbar
   //müsste dafür aber in com.gip.xyna.xprc.xsched.capacities umziehen
   
   public CapacityInformation(String name, int cardinality, int inuse, CapacityManagement.State state) {
+    this(name, cardinality, inuse, state, false);
+  }
+
+  public CapacityInformation(String name, int cardinality, int inuse, CapacityManagement.State state, boolean local) {
     this.name = name;
     this.cardinality = cardinality;
     this.inuse = inuse;
     this.state = state;
+    this.local = local;
   }
   
   public void setName(String name) {
@@ -71,6 +77,15 @@ public class CapacityInformation implements Serializable {
   public CapacityManagement.State getState() {
     return state;
   }
+
+  public boolean isLocal() {
+    return local;
+  }
+
+  public void setLocal(boolean local) {
+    this.local = local;
+    this.hashCode = 0;
+  }
   
   @Override
   public boolean equals(Object o) {
@@ -84,6 +99,7 @@ public class CapacityInformation implements Serializable {
     if (other.getName().equals(getName()) &&
                     other.getCardinality()== getCardinality() &&
                     other.getInuse()==getInuse() &&
+                    other.isLocal() == isLocal() &&
                     other.getState().equals(getState()))
       return true;
     return false;
@@ -97,6 +113,9 @@ public class CapacityInformation implements Serializable {
     int h = hashCode;
     if (h == 0) {
       h = name.hashCode() ^ (5 * cardinality) ^ (17 * inuse) ^ state.hashCode();
+      if (local) {
+        h ^= 1;
+      }
       hashCode = h;
     }
     return h;

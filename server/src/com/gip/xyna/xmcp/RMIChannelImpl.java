@@ -2908,15 +2908,22 @@ public class RMIChannelImpl extends Section implements XynaRMIChannelBase, Initi
   }
 
 
+  @Deprecated
   public boolean addCapacity(String user, String password, String name, int cardinality, State state)
       throws RemoteException {
-    return addCapacityInternally(name, cardinality, state, authenticate(user, password));
+    return addCapacity(user, password, name, cardinality, state, false);
   }
 
 
-  protected boolean addCapacityInternally(String name, int cardinality, State state, Role role) throws RemoteException {
+  public boolean addCapacity(String user, String password, String name, int cardinality, State state, boolean local)
+      throws RemoteException {
+    return addCapacityInternally(name, cardinality, state, local, authenticate(user, password));
+  }
+
+
+  protected boolean addCapacityInternally(String name, int cardinality, State state, boolean local, Role role) throws RemoteException {
     try {
-      return getSecuredPortal().addCapacity(name, cardinality, state, role);
+      return getSecuredPortal().addCapacity(name, cardinality, state, local, role);
     } catch (XynaException e) {
       transformXynaException(e);
       return false;

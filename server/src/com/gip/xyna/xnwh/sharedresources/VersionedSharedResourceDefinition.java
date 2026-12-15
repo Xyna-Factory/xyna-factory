@@ -86,4 +86,12 @@ public class VersionedSharedResourceDefinition<T> extends SharedResourceDefiniti
   public byte getCurrentVersion() {
     return currentVersion;
   }
+
+
+  /**
+   * Selects the format for newly created records.
+   */
+  public byte getWriteVersion(boolean compatibilityMode) {
+    return compatibilityMode ? previousVersion : currentVersion;
+  }
 }

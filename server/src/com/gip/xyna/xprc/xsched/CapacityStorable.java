@@ -42,6 +42,7 @@ public class CapacityStorable extends ClusteredStorable<CapacityStorable> {
   public static final String COL_NAME = "name";
   public static final String COL_CARDINALITY = "cardinality";
   public static final String COL_STATE = "statestring";
+  public static final String COL_LOCAL = "islocal";
   
 
   public static final ResultSetReader<CapacityStorable> reader = new CapacityStorableReader();
@@ -60,6 +61,9 @@ public class CapacityStorable extends ClusteredStorable<CapacityStorable> {
 
   @Column(name = COL_STATE)
   private String stateString;
+
+  @Column(name = COL_LOCAL)
+  private boolean local;
   
   public CapacityStorable() {
     super(XynaClusteringServicesManagement.DEFAULT_BINDING_NO_CLUSTER);
@@ -112,6 +116,7 @@ public class CapacityStorable extends ClusteredStorable<CapacityStorable> {
     this.name = cast.name;
     this.cardinality = cast.cardinality;
     this.stateString = cast.stateString;
+    this.local = cast.local;
     
     if (this.stateString == null) {
       //logger.warn("Was unable to read State - assuming it is ACTIVE");
@@ -127,6 +132,7 @@ public class CapacityStorable extends ClusteredStorable<CapacityStorable> {
     cs.name = rs.getString(COL_NAME);
     cs.cardinality = rs.getInt(COL_CARDINALITY);
     cs.stateString = rs.getString(COL_STATE);
+    cs.local = rs.getBoolean(COL_LOCAL);
     
     if (cs.stateString == null) {
       //logger.warn("Was unable to read State - assuming it is ACTIVE");
@@ -174,6 +180,14 @@ public class CapacityStorable extends ClusteredStorable<CapacityStorable> {
 
   public void setState(State state) {
     this.stateString = state.toString();
+  }
+
+  public boolean isLocal() {
+    return local;
+  }
+
+  public void setLocal(boolean local) {
+    this.local = local;
   }
 
 }

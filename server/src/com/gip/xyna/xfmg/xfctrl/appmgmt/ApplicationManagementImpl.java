@@ -2494,7 +2494,7 @@ public class ApplicationManagementImpl extends FunctionGroup implements Applicat
       try {
         //Capacity neu anlegen
         XynaFactory.getInstance().getProcessing().getXynaScheduler().getCapacityManagement()
-            .addCapacity(capacity.getName(), capacity.getCardinality(), state);
+            .addCapacity(capacity.getName(), capacity.getCardinality(), state, false);
       } catch (XPRC_CAPACITY_ALREADY_DEFINED e) {
         //Capacity existiert bereits
         if (keepExisting) {
@@ -5183,7 +5183,7 @@ XPRC_ChangeCapacityCardinalityFailedTooManyInuse_TryAgain {
                     .getCapacityInformation(entry.getName());
             found = true;
             applicationXmlEntry.getCapacities().add(new CapacityXmlEntry(isImplicitDependency, capInfo.getName(), capInfo.getCardinality(),
-                                                                         capInfo.getState()));
+                                                                         capInfo.getState(), capInfo.isLocal()));
           } catch (Throwable e) {
             logger.warn("Failed to obtain information about the capacity " + entry.getName());
           }

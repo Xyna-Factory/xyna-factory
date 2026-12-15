@@ -71,7 +71,7 @@ public class CMUnsupported implements CapacityManagementInterface {
     throw new UnsupportedOperationException("transferCapacities is unsupported. Cause "+cause );
   }
   
-  public boolean addCapacity(String name, int cardinality, State state) throws XPRC_CAPACITY_ALREADY_DEFINED,
+  public boolean addCapacity(String name, int cardinality, State state, boolean local) throws XPRC_CAPACITY_ALREADY_DEFINED,
                   PersistenceLayerException {
     throw new UnsupportedOperationException("addCapacity is unsupported. Cause "+cause );
   }

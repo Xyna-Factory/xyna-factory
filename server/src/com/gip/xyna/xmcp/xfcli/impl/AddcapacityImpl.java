@@ -47,7 +47,7 @@ public class AddcapacityImpl extends XynaCommandImplementation<Addcapacity> {
       enumState = CapacityManagement.State.ACTIVE;
     }
 
-    if (factory.getXynaMultiChannelPortalPortal().addCapacity(payload.getName(), cardinality, enumState)) {
+    if (factory.getXynaMultiChannelPortalPortal().addCapacity(payload.getName(), cardinality, enumState, payload.getLocal())) {
       writeLineToCommandLine(statusOutputStream, "Successfully added capacity");
     } else {
       writeLineToCommandLine(statusOutputStream, "Could not add capacity");

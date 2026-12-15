@@ -357,7 +357,12 @@ public interface XynaProcessingRMI extends Remote {
   public Collection<CapacityInformation> listCapacityInformation(XynaCredentials credentials) throws RemoteException;
 
   @ProxyAccess(right = ProxyRight.CAPACITY, action=Action.insert, checks=2)
+  @Deprecated
   public boolean addCapacity(String user, String password, String name, int cardinality, CapacityManagement.State state) throws RemoteException;
+
+  @ProxyAccess(right = ProxyRight.CAPACITY, action=Action.insert, checks=2)
+  public boolean addCapacity(String user, String password, String name, int cardinality, CapacityManagement.State state,
+                             boolean local) throws RemoteException;
   
   @ProxyAccess(right = ProxyRight.CAPACITY, action=Action.read, checks=2)
   public CapacityInformation getCapacityInformation(String user, String password, String capacityName) throws RemoteException;
