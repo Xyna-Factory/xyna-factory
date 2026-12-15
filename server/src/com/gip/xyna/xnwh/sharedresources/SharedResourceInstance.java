@@ -21,15 +21,27 @@ package com.gip.xyna.xnwh.sharedresources;
 
 public class SharedResourceInstance<T> {
 
+  public static final byte LEGACY_VERSION = 0;
+
   private final String id;
   private final Long created;
   private final T value;
+  private final byte version;
 
 
+  /**
+   * Creates an unversioned/legacy instance (version 0).
+   */
   public SharedResourceInstance(String id, Long created, T value) {
+    this(id, created, value, LEGACY_VERSION);
+  }
+
+
+  public SharedResourceInstance(String id, Long created, T value, byte version) {
     this.created = created;
     this.id = id;
     this.value = value;
+    this.version = version;
   }
 
 
@@ -45,5 +57,10 @@ public class SharedResourceInstance<T> {
 
   public T getValue() {
     return value;
+  }
+
+
+  public byte getVersion() {
+    return version;
   }
 }

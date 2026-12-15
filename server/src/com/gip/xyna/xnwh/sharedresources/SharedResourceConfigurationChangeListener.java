@@ -21,8 +21,9 @@ package com.gip.xyna.xnwh.sharedresources;
 public interface SharedResourceConfigurationChangeListener {
 
   /**
-   * called when the shared resource type configuration changes.
-   * from or to might be null, but not both.
+   * Called before the new configuration is published, with its resolved compatibility mode.
+   * From or to might be null, but not both.
    */
-  public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent);
+  public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                   boolean compatibilityMode);
 }

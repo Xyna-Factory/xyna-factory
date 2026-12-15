@@ -37,6 +37,7 @@ import com.gip.xyna.xnwh.persistence.PreparedQueryCache;
 import com.gip.xyna.xnwh.persistence.ResultSetReader;
 import com.gip.xyna.xnwh.sharedresources.KryoSerializedSharedResourceDefinition;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceDefinition;
+import com.gip.xyna.xnwh.sharedresources.SharedResourceInstance;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceWorkManagementThread;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceWorkManagementThread.ShareResourceEntryManagement;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceWorkManagementThread.SharedResourceWork;
@@ -52,7 +53,8 @@ import com.gip.xyna.xprc.xprcods.orderarchive.OrderInstanceBackup.BackupCause;
 public class OrderBackupSharedResourceProcessing {
 
   public static final SharedResourceDefinition<SharedResourceOrderBackupId> XYNA_ORDER_BACKUP_SR_DEF =
-      new KryoSerializedSharedResourceDefinition<>(OrderBackupManagement.XYNA_ORDERBACKUP_SR, SharedResourceOrderBackupId.class);
+      new KryoSerializedSharedResourceDefinition<>(OrderBackupManagement.XYNA_ORDERBACKUP_SR, SharedResourceInstance.LEGACY_VERSION,
+                                                   SharedResourceOrderBackupId.class);
 
   private static final Logger logger = CentralFactoryLogging.getLogger(OrderBackupSharedResourceProcessing.class);
   private SharedResourceWorkManagementThread<SharedResourceDefinition<SharedResourceOrderBackupId>, SharedResourceOrderBackupId> processingThread;

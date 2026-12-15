@@ -66,7 +66,8 @@ import com.gip.xyna.xnwh.sharedresources.SharedResourceWorkManagementThread.Shar
 public class CronSharedResourceProcessing {
 
   public static final SharedResourceDefinition<SharedResourceCrons> XYNA_CRON_SR_DEF =
-      new KryoSerializedSharedResourceDefinition<>(CronLikeScheduler.XYNA_CRONLIKE_SR, SharedResourceCrons.class, ArrayList.class);
+      new KryoSerializedSharedResourceDefinition<>(CronLikeScheduler.XYNA_CRONLIKE_SR, SharedResourceInstance.LEGACY_VERSION,
+                                                   SharedResourceCrons.class, ArrayList.class);
 
   private static final Logger logger = CentralFactoryLogging.getLogger(CronSharedResourceProcessing.class);
 

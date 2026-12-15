@@ -63,12 +63,26 @@ public class SharedResourceTypeStorage {
 
 
   public void storeType(String sharedResourceTypeIdentifier, String synchronizerInstanceIdentifier) {
+    storeType(sharedResourceTypeIdentifier, synchronizerInstanceIdentifier, true);
+  }
+
+
+  public void storeType(String sharedResourceTypeIdentifier, String synchronizerInstanceIdentifier, boolean compatibilityMode) {
+    storeType(sharedResourceTypeIdentifier, synchronizerInstanceIdentifier, compatibilityMode, null);
+  }
+
+
+  public void storeType(String sharedResourceTypeIdentifier, String synchronizerInstanceIdentifier, boolean compatibilityMode,
+                        String compatibilityModeEnv) {
     WarehouseRetryExecutableNoResult executable;
     try {
       if (synchronizerInstanceIdentifier == null) {
         executable = new DeleteTypes(List.of(sharedResourceTypeIdentifier));
       } else {
-        executable = new StoreType(new SharedResourceTypeStorable(sharedResourceTypeIdentifier, synchronizerInstanceIdentifier));
+        SharedResourceTypeStorable type = new SharedResourceTypeStorable(sharedResourceTypeIdentifier, synchronizerInstanceIdentifier,
+                                                                        compatibilityMode);
+        type.setCompatibilityModeEnv(compatibilityModeEnv);
+        executable = new StoreType(type);
       }
       buildExecutor().execute(executable);
     } catch (PersistenceLayerException e) {

@@ -29,11 +29,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 import com.gip.xyna.FileUtils;
@@ -46,6 +48,7 @@ import com.gip.xyna.xfmg.xfctrl.classloading.SharedResourceSynchronizerFactoryCl
 import com.gip.xyna.xmcp.PluginDescription;
 import com.gip.xyna.xnwh.persistence.ODSImpl.PersistenceLayerInstances;
 import com.gip.xyna.xnwh.persistence.PersistenceLayerException;
+import com.gip.xyna.xnwh.exceptions.XNWH_SharedResourceInstanceDoesNotExist;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceSynchronizerInstance.Status;
 
 
@@ -57,6 +60,8 @@ public class SharedResourceManagement extends Section {
   private final SharedResourcePortal sharedResourcePortal;
   private final SharedResourceSynchronizerInstanceStorage sharedResourceSynchronizerStorage;
   private final SharedResourceTypeStorage sharedResourceTypeStorage;
+  private final Map<String, SharedResourceDefinition<?>> sharedResourceDefinitions;
+  private final Map<String, String> compatibilityModeEnvironments = new HashMap<>();
 
   /**
    * maps from synchronizerTypeName to factory
@@ -85,6 +90,7 @@ public class SharedResourceManagement extends Section {
     sharedResourcePortal = new SharedResourcePortal(() -> new FactorySharedResourceRequestRecorder());
     sharedResourceSynchronizerStorage = new SharedResourceSynchronizerInstanceStorage();
     sharedResourceTypeStorage = new SharedResourceTypeStorage();
+    sharedResourceDefinitions = new HashMap<>();
     synchronizerFactories = new HashMap<>();
     synchronizerInstances = new HashMap<>();
     sharedResourceToSynchronizerMap = new HashMap<>();
@@ -273,7 +279,7 @@ public class SharedResourceManagement extends Section {
   }
 
 
-  private void configureSRTypes() {
+  private synchronized void configureSRTypes() {
     try {
       SharedResourceTypeStorage.init();
     } catch (PersistenceLayerException e) {
@@ -283,11 +289,21 @@ public class SharedResourceManagement extends Section {
     List<SharedResourceTypeStorable> types = sharedResourceTypeStorage.listAllTypes();
 
     for (SharedResourceTypeStorable type : types) {
-      sharedResourceToSynchronizerMap.put(type.getSharedResourceTypeIdentifier(), type.getSynchronizerInstanceIdentifier());
-      if (type.getSynchronizerInstanceIdentifier() != null) {
-        SharedResourceSynchronizer synchronizer = synchronizerInstances.get(type.getSynchronizerInstanceIdentifier());
-        sharedResourcePortal.configureSharedResource(type.getSharedResourceTypeIdentifier(), synchronizer);
-      }
+      restoreSharedResourceType(type);
+    }
+  }
+
+  private void restoreSharedResourceType(SharedResourceTypeStorable type) {
+    String resource = type.getSharedResourceTypeIdentifier();
+    String identifier = type.getSynchronizerInstanceIdentifier();
+    String environment = identifier == null ? null : type.getCompatibilityModeEnv();
+    boolean mode = environment == null ? type.isCompatibilityModeEnabled() : resolveCompatibilityModeEnvironment(environment);
+    sharedResourceToSynchronizerMap.put(resource, identifier);
+    sharedResourcePortal.configureSharedResource(resource, synchronizerInstances.get(identifier), mode);
+    if (environment == null) {
+      compatibilityModeEnvironments.remove(resource);
+    } else {
+      compatibilityModeEnvironments.put(resource, environment);
     }
   }
 
@@ -329,10 +345,137 @@ public class SharedResourceManagement extends Section {
    * Registers the given type of shared resource. As a result, this type will be listed in the output
    * of listSharedResourceTypes.
    */
-  public void addSharedResource(String type, SharedResourceConfigurationChangeListener changeListener) {
+  public synchronized void addSharedResource(String type, SharedResourceConfigurationChangeListener changeListener) {
     sharedResourceToSynchronizerMap.putIfAbsent(type, null);
     listeners.computeIfAbsent(type, (x) -> new ArrayList<>());
     listeners.get(type).add(changeListener);
+  }
+
+
+  public synchronized void addSharedResource(SharedResourceDefinition<?> resource,
+                                             SharedResourceConfigurationChangeListener changeListener) {
+    SharedResourceDefinition<?> existing = sharedResourceDefinitions.putIfAbsent(resource.getPath(), resource);
+    if (existing != null && existing != resource) {
+      throw new IllegalArgumentException("A different definition is already registered for '" + resource.getPath() + "'");
+    }
+    addSharedResource(resource.getPath(), changeListener);
+  }
+
+
+  /**
+   * Migrates a snapshot of a versioned type using the captured synchronizer's transactional updates,
+   * independently of local compatibility mode. Operators must first upgrade all participating readers.
+   * Previous-format readers must convert to the current in-memory model before the update callback.
+   * Final verification is a snapshot only: other factories may still create previous-format records.
+   */
+  public SharedResourceVersionMigrationResult migrateSharedResourceVersion(String resource) {
+    VersionedSharedResourceDefinition<?> definition;
+    SharedResourceSynchronizer synchronizer;
+    String synchronizerIdentifier;
+    synchronized (this) {
+      if (!sharedResourceToSynchronizerMap.containsKey(resource)) {
+        throw new IllegalArgumentException("Unknown shared resource type '" + resource + "'");
+      }
+      SharedResourceDefinition<?> registered = sharedResourceDefinitions.get(resource);
+      if (!(registered instanceof VersionedSharedResourceDefinition<?>)) {
+        throw new IllegalArgumentException("No versioned definition registered for shared resource type '" + resource + "'");
+      }
+      definition = (VersionedSharedResourceDefinition<?>) registered;
+      synchronizerIdentifier = sharedResourceToSynchronizerMap.get(resource);
+      synchronizer = synchronizerInstances.get(synchronizerIdentifier);
+      if (synchronizer == null) {
+        throw new IllegalStateException("No SharedResourceSynchronizer available for '" + resource + "'");
+      }
+    }
+    return migrateSharedResourceVersion(definition, synchronizerIdentifier, synchronizer);
+  }
+
+
+  private <T> SharedResourceVersionMigrationResult migrateSharedResourceVersion(VersionedSharedResourceDefinition<T> definition,
+                                                                                String synchronizerIdentifier,
+                                                                                SharedResourceSynchronizer synchronizer) {
+    List<SharedResourceInstance<T>> snapshot = readMigrationSnapshot(definition, synchronizer);
+    int migrated = 0;
+    int alreadyCurrent = 0;
+    int skipped = 0;
+    Map<String, Exception> failures = new LinkedHashMap<>();
+    for (SharedResourceInstance<T> instance : snapshot) {
+      try {
+        requireSupportedMigrationVersion(definition, instance.getVersion());
+        if (instance.getVersion() == definition.getCurrentVersion()) {
+          alreadyCurrent++;
+          continue;
+        }
+        AtomicBoolean converted = new AtomicBoolean();
+        SharedResourceRequestResult<T> result = synchronizer.update(definition, List.of(instance.getId()), current -> {
+          requireSupportedMigrationVersion(definition, current.getVersion());
+          converted.set(current.getVersion() != definition.getCurrentVersion());
+          return new SharedResourceInstance<>(current.getId(), current.getCreated(), current.getValue(), definition.getCurrentVersion());
+        });
+        if (result.isSuccess()) {
+          if (converted.get()) {
+            migrated++;
+          } else {
+            alreadyCurrent++;
+          }
+        } else if (result.getException() instanceof XNWH_SharedResourceInstanceDoesNotExist) {
+          skipped++;
+        } else {
+          failures.put(instance.getId(), migrationFailure(result));
+        }
+      } catch (RuntimeException e) {
+        failures.put(instance.getId(), e);
+      }
+    }
+
+    int verifiedCurrent = 0;
+    int remainingPrevious = 0;
+    Exception verificationFailure = null;
+    try {
+      synchronized (this) {
+        if (!Objects.equals(sharedResourceToSynchronizerMap.get(definition.getPath()), synchronizerIdentifier)
+            || synchronizerInstances.get(synchronizerIdentifier) != synchronizer) {
+          throw new IllegalStateException("Shared resource configuration changed during migration; rerun the command");
+        }
+        for (SharedResourceInstance<T> instance : readMigrationSnapshot(definition, synchronizer)) {
+          requireSupportedMigrationVersion(definition, instance.getVersion());
+          if (instance.getVersion() == definition.getCurrentVersion()) {
+            verifiedCurrent++;
+          } else {
+            remainingPrevious++;
+          }
+        }
+      }
+    } catch (RuntimeException e) {
+      verificationFailure = e;
+    }
+    return new SharedResourceVersionMigrationResult(synchronizerIdentifier, migrated, alreadyCurrent, skipped, failures,
+                                                    verifiedCurrent, remainingPrevious, verificationFailure);
+  }
+
+
+  private static <T> List<SharedResourceInstance<T>> readMigrationSnapshot(SharedResourceDefinition<T> definition,
+                                                                         SharedResourceSynchronizer synchronizer) {
+    SharedResourceRequestResult<T> result = synchronizer.readAll(definition);
+    if (!result.isSuccess()) {
+      throw new IllegalStateException("Could not enumerate shared resource type '" + definition.getPath() + "'", migrationFailure(result));
+    }
+    if (result.getResources() == null) {
+      throw new IllegalStateException("Synchronizer returned no enumeration for shared resource type '" + definition.getPath() + "'");
+    }
+    return result.getResources();
+  }
+
+
+  private static Exception migrationFailure(SharedResourceRequestResult<?> result) {
+    return result.getException() != null ? result.getException() : new IllegalStateException("Synchronizer failed without an exception");
+  }
+
+
+  private static void requireSupportedMigrationVersion(VersionedSharedResourceDefinition<?> definition, byte version) {
+    if (version != definition.getPreviousVersion() && version != definition.getCurrentVersion()) {
+      throw new IllegalArgumentException("Unsupported shared resource version " + version + " for " + definition.getPath());
+    }
   }
 
 
@@ -340,10 +483,13 @@ public class SharedResourceManagement extends Section {
    * returns a sorted list of all known SharedResourceTypes including entries that are not configured to
    * a SharedResourceSynchronizer.
    */
-  public List<SharedResourceTypeStorable> listSharedResourceTypes() {
+  public synchronized List<SharedResourceTypeStorable> listSharedResourceTypes() {
     List<SharedResourceTypeStorable> result = new ArrayList<>(sharedResourceToSynchronizerMap.size());
     for (String resource : sharedResourceToSynchronizerMap.keySet()) {
-      result.add(new SharedResourceTypeStorable(resource, sharedResourceToSynchronizerMap.get(resource)));
+      SharedResourceTypeStorable type = new SharedResourceTypeStorable(resource, sharedResourceToSynchronizerMap.get(resource),
+                                                                      sharedResourcePortal.isCompatibilityModeEnabled(resource));
+      type.setCompatibilityModeEnv(compatibilityModeEnvironments.get(resource));
+      result.add(type);
     }
     result.sort((x, y) -> x.getSharedResourceTypeIdentifier().compareTo(y.getSharedResourceTypeIdentifier()));
     return result;
@@ -366,7 +512,7 @@ public class SharedResourceManagement extends Section {
   /**
    * returns true if the given shared resource type has a synchronizer configured, false otherwise
    */
-  public boolean hasConfiguredSynchronizer(String resourceType) {
+  public synchronized boolean hasConfiguredSynchronizer(String resourceType) {
     return sharedResourceToSynchronizerMap.get(resourceType) != null;
   }
 
@@ -375,18 +521,138 @@ public class SharedResourceManagement extends Section {
    * Sets the configuration of the given resource. If synchronizerInstanceIdentifier is null, the
    * resource configuration is deleted.
    */
-  public void configureSharedResourceType(String resource, String synchronizerInstanceIdentifier, boolean copy) {
+  public synchronized void configureSharedResourceType(String resource, String synchronizerInstanceIdentifier, boolean copy) {
+    configureSharedResourceType(resource, synchronizerInstanceIdentifier, copy, null, null);
+  }
+
+
+  /**
+   * Configures a synchronizer and optionally replaces its mode or environment-variable reference.
+   * A null synchronizer deletes the configuration; mode-only callers must supply the existing identifier.
+   */
+  public synchronized void configureSharedResourceType(String resource, String synchronizerInstanceIdentifier, boolean copy,
+                                                       Boolean compatibilityMode, String compatibilityModeEnv) {
+    if (compatibilityMode != null && compatibilityModeEnv != null) {
+      throw new IllegalArgumentException("Compatibility mode and its environment variable are mutually exclusive");
+    }
+    if (compatibilityMode != null || compatibilityModeEnv != null) {
+      if (!sharedResourceToSynchronizerMap.containsKey(resource)) {
+        throw new IllegalArgumentException("Unknown shared resource type '" + resource + "'");
+      }
+      if (synchronizerInstanceIdentifier == null) {
+        throw new IllegalArgumentException("Compatibility mode requires a configured synchronizer");
+      }
+    }
     SharedResourceSynchronizer synchronizer = synchronizerInstances.get(synchronizerInstanceIdentifier);
     if (synchronizerInstanceIdentifier != null && synchronizer == null) {
       throw new IllegalArgumentException("No SharedResourceSynchronizer '" + synchronizerInstanceIdentifier + "' configured");
     }
-    SharedResourceSynchronizer oldSynchronizer = synchronizerInstances.get(sharedResourceToSynchronizerMap.get(resource));
-    for (SharedResourceConfigurationChangeListener changeListener : listeners.getOrDefault(resource, Collections.emptyList())) {
-      changeListener.configurationChanged(oldSynchronizer, synchronizer, copy);
+    String environment = compatibilityModeEnvironments.get(resource);
+    boolean mode = sharedResourcePortal.isCompatibilityModeEnabled(resource);
+    if (synchronizerInstanceIdentifier == null) {
+      environment = null;
+      mode = true;
+    } else if (compatibilityMode != null) {
+      environment = null;
+      mode = compatibilityMode;
+    } else {
+      if (compatibilityModeEnv != null) {
+        environment = compatibilityModeEnv;
+      }
+      if (environment != null) {
+        mode = resolveCompatibilityModeEnvironment(environment);
+      }
     }
-    sharedResourcePortal.configureSharedResource(resource, synchronizer);
+    SharedResourceSynchronizer oldSynchronizer = synchronizerInstances.get(sharedResourceToSynchronizerMap.get(resource));
+    if (oldSynchronizer != synchronizer || copy || (compatibilityMode == null && compatibilityModeEnv == null)) {
+      for (SharedResourceConfigurationChangeListener changeListener : listeners.getOrDefault(resource, Collections.emptyList())) {
+        changeListener.configurationChanged(oldSynchronizer, synchronizer, copy, mode);
+      }
+    }
+    sharedResourceTypeStorage.storeType(resource, synchronizerInstanceIdentifier, mode, environment);
+    sharedResourcePortal.configureSharedResource(resource, synchronizer, mode);
     sharedResourceToSynchronizerMap.put(resource, synchronizerInstanceIdentifier);
-    sharedResourceTypeStorage.storeType(resource, synchronizerInstanceIdentifier);
+    if (synchronizerInstanceIdentifier == null || environment == null) {
+      compatibilityModeEnvironments.remove(resource);
+    } else {
+      compatibilityModeEnvironments.put(resource, environment);
+    }
+  }
+
+
+  public synchronized SharedResourceDefinition<?> getSharedResourceDefinition(String resource) {
+    if (!sharedResourceToSynchronizerMap.containsKey(resource)) {
+      throw new IllegalArgumentException("Unknown shared resource type '" + resource + "'");
+    }
+    return sharedResourceDefinitions.get(resource);
+  }
+
+
+  public synchronized void configureSharedResourceCompatibilityMode(String resource, Boolean mode, String environment) {
+    if (mode == null && environment == null) {
+      throw new IllegalArgumentException("A compatibility mode or environment variable is required");
+    }
+    if (!sharedResourceToSynchronizerMap.containsKey(resource)) {
+      throw new IllegalArgumentException("Unknown shared resource type '" + resource + "'");
+    }
+    String synchronizer = sharedResourceToSynchronizerMap.get(resource);
+    if (synchronizer == null) {
+      throw new IllegalStateException("No SharedResourceSynchronizer configured for '" + resource + "'");
+    }
+    configureSharedResourceType(resource, synchronizer, false, mode, environment);
+  }
+
+
+  private boolean resolveCompatibilityModeEnvironment(String name) {
+    if (name.isBlank()) {
+      throw new IllegalArgumentException("Compatibility mode environment variable name must not be empty");
+    }
+    String value = getEnvironmentVariable(name);
+    if ("on".equals(value)) {
+      return true;
+    }
+    if ("off".equals(value)) {
+      return false;
+    }
+    throw new IllegalArgumentException("Environment variable '" + name + "' must be set to 'on' or 'off'");
+  }
+
+
+  protected String getEnvironmentVariable(String name) {
+    return System.getenv(name);
+  }
+
+
+  public synchronized boolean isSharedResourceCompatibilityModeEnabled(String resource) {
+    if (!sharedResourceToSynchronizerMap.containsKey(resource)) {
+      throw new IllegalArgumentException("Unknown shared resource type '" + resource + "'");
+    }
+    return sharedResourcePortal.isCompatibilityModeEnabled(resource);
+  }
+
+
+  /**
+   * Controls ordinary writes of versioned definitions. Unversioned definitions are unaffected.
+   * Changes apply to new requests; requests already in progress retain their captured mode.
+   * Operators must upgrade every participating factory before disabling compatibility mode.
+   */
+  public synchronized void setSharedResourceCompatibilityMode(String resource, boolean compatibilityMode) {
+    if (!sharedResourceToSynchronizerMap.containsKey(resource)) {
+      throw new IllegalArgumentException("Unknown shared resource type '" + resource + "'");
+    }
+    String synchronizerIdentifier = sharedResourceToSynchronizerMap.get(resource);
+    if (synchronizerIdentifier == null) {
+      throw new IllegalStateException("No SharedResourceSynchronizer configured for '" + resource + "'");
+    }
+    SharedResourceSynchronizer synchronizer = synchronizerInstances.get(synchronizerIdentifier);
+    if (synchronizer == null) {
+      throw new IllegalStateException("No SharedResourceSynchronizer '" + synchronizerIdentifier + "' available");
+    }
+    configureSharedResourceType(resource, synchronizerIdentifier, false, compatibilityMode, null);
+    if (logger.isInfoEnabled()) {
+      logger.info("Set compatibility mode for shared resource type '" + resource + "' on synchronizer '"
+          + synchronizerIdentifier + "' to " + compatibilityMode);
+    }
   }
 
 
@@ -396,7 +662,7 @@ public class SharedResourceManagement extends Section {
    * @param synchronizerInstanceIdentifier which shared resource synchronizer should be deleted
    * @return  list of all shared resource types that were configured to this shared resource synchronizer instance
    */
-  public List<String> deleteSharedResourceSynchronizer(String synchronizerInstanceIdentifier) {
+  public synchronized List<String> deleteSharedResourceSynchronizer(String synchronizerInstanceIdentifier) {
     SharedResourceSynchronizer synchronizer = synchronizerInstances.remove(synchronizerInstanceIdentifier);
     if (synchronizer == null) {
       throw new IllegalArgumentException("Can not remove unknown synchronizer instance '" + synchronizerInstanceIdentifier + "'");
@@ -414,7 +680,8 @@ public class SharedResourceManagement extends Section {
       String entrySynchronizerInstanceId = entry.getValue();
       if (Objects.equals(synchronizerInstanceIdentifier, entrySynchronizerInstanceId)) {
         sharedResourceToSynchronizerMap.put(entrySharedResourceType, null);
-        sharedResourcePortal.configureSharedResource(entrySharedResourceType, null);
+        sharedResourcePortal.configureSharedResource(entrySharedResourceType, null, true);
+        compatibilityModeEnvironments.remove(entrySharedResourceType);
         result.add(entrySharedResourceType);
       }
     }

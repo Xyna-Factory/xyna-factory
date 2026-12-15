@@ -43,7 +43,7 @@ public class IdGenerationAlgorithmUsingBlocksAndSharedResources implements IdGen
   private static final long DEFAULT_BLOCK_SIZE = 1000;
 
   public static final SharedResourceDefinition<Long> resource = new KryoSerializedSharedResourceDefinition<Long>(
-      IDGenerator.XYNA_IDGENERATION_SR, Long.class);
+      IDGenerator.XYNA_IDGENERATION_SR, SharedResourceInstance.LEGACY_VERSION, Long.class);
 
   private class IdBlock {
 

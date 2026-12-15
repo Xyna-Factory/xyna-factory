@@ -16,9 +16,13 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 -->
 <XynaCommandLineCommand>
-  <CommandDefinition Name="configuresharedresourcetype" Groups="Shared Resource Management" Description="Configures a shared resouce to the given shared resource synchronizer instance" />
+  <CommandDefinition Name="configuresharedresourcetype" Groups="Shared Resource Management" Description="Configures a shared resource synchronizer and compatibility mode on the current factory.">
+  <ExtendedDescription>Compatibility mode on preserves existing record formats and creates previous-format records. Off permits current-format writes. Before selecting off (directly or through an environment variable), operators must ensure every participating factory, including stopped factories, supports the current format and prevent older binaries from rejoining. This command does not discover or block older factories. Rollback to older binaries is unsafe once current-format records exist. Settings apply to this factory, not automatically to all factories using the synchronizer. Mode changes affect new requests only. The two compatibility options are mutually exclusive and cannot be combined with delete. Without a synchronizer argument, a mode change requires an existing configuration. Omitting both options preserves the mode source; a new configuration defaults to on. An explicit mode replaces any environment reference. Environment references are persisted and resolved when configuring and at each factory restart, not continuously; an unset variable or any value other than on/off is an error.</ExtendedDescription>
+  </CommandDefinition>
   <BoolOption Name="d" LongName="delete" Description="Delete the configuration" Optional="true"/>
   <Argument Name="resourceType" Description="Type of the shared resource to configure."/>
   <Argument Name="synchronizerInstanceName" Description="Name of the shared resource synchronizer instance." Optional="true"/>
+  <Argument Name="compatibilityMode" Description="Compatibility mode: on or off." Optional="true"/>
+  <Argument Name="compatibilityModeEnv" Description="OS environment variable containing on or off, as seen by the factory process." Optional="true"/>
   <BoolOption Name="c" LongName="copy" Description="Copy content to new configuration" Optional="true"/>
 </XynaCommandLineCommand>

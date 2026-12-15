@@ -345,7 +345,7 @@ public class CapacityManagement extends FunctionGroup
   private void initUnclustered() {
     
     SharedResourceManagement srm = XynaFactory.getInstance().getXynaNetworkWarehouse().getSharedResourceManagement();
-    srm.addSharedResource(XYNA_CAPACITY_SR, changeListener);
+    srm.addSharedResource(CMSharedResource.XYNA_CAP_SR_DEF, changeListener);
     if(srm.hasConfiguredSynchronizer(XYNA_CAPACITY_SR)) {
       cmAlgorithm = new CMSharedResource();
     } else {
@@ -1091,7 +1091,8 @@ public class CapacityManagement extends FunctionGroup
   private class CapacitySharedResourceConfigurationChangeListener implements SharedResourceConfigurationChangeListener {
 
     @Override
-    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent) {
+    public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                     boolean compatibilityMode) {
       if (!copyContent) {
         if (to == null) {
           cmAlgorithmBuilder.local();
