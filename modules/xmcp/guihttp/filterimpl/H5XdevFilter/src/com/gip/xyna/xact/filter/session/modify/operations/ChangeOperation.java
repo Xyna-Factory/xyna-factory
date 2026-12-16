@@ -265,8 +265,9 @@ public class ChangeOperation extends ModifyOperationBase<ChangeJson> {
       if(!(variable.getVariable().idprovider instanceof ThrowExceptionIdProvider)) {
         String idToFind = variable.getVariable().idprovider.getId();
 
-        if(idToFind.equals(variable.getVariable().getIdentifiedVariable().getId()))
+        if (idToFind.equals(variable.getVariable().getIdentifiedVariable().getId()) || idToFind.isBlank()) {
           return;
+        }
 
         AVariable other = null;
         StepForeach parentSF = StepForeach.getParentStepForeachOrNull(object.getStep());
