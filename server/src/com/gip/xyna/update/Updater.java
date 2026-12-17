@@ -1858,6 +1858,12 @@ public class Updater implements UpdaterInterface {
       ud.addFollowingBranchVersionsAsAllowedForUpdate(3); //11.0.x.x darf hier drauf updaten
       updates.add(ud);
 
+      // 11.1.0.0
+      Version v482 = new Version(v481).increaseToMajorVersion(2, 1);
+      ud = new UpdateJustVersion(v481, v482);
+      ud.addFollowingBranchVersionsAsAllowedForUpdate(3); //11.1.x.x darf hier drauf updaten
+      updates.add(ud);
+
 
       //ACHTUNG: bei updates in einem branch muss gewährleistet werden, dass alle späteren versionen (trunk, spätere branches)
       //         auf dem branch updaten können. bei updates, die in späteren versionen dann sonderbehandlungen im update-
