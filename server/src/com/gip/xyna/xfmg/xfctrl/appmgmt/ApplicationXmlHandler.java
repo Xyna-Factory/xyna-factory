@@ -799,7 +799,7 @@ public class ApplicationXmlHandler extends DefaultHandler {
   private static class CapacityAction extends ListEntryAction<CapacityXmlEntry> {
     
     protected CapacityAction() {
-      super(TAG_CAPACITY, Arrays.asList(TAG_NAME, TAG_CARDINALITY, TAG_CAPACITY_STATE) );
+      super(TAG_CAPACITY, Arrays.asList(TAG_NAME, TAG_CARDINALITY, TAG_CAPACITY_STATE, TAG_CAPACITY_LOCAL) );
     }
     
     @Override
@@ -819,6 +819,11 @@ public class ApplicationXmlHandler extends DefaultHandler {
         }
       } else if(TAG_CAPACITY_STATE.equals(childTag)) {
         entry.state = State.valueOf(value);
+      } else if(TAG_CAPACITY_LOCAL.equals(childTag)) {
+        if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
+          error("Expected true or false for capacity local flag.");
+        }
+        entry.isLocal = Boolean.parseBoolean(value);
       } else {
         error("Unexpected tag <" + childTag + ">.");
       }
@@ -991,6 +996,7 @@ public class ApplicationXmlHandler extends DefaultHandler {
   protected final static String TAG_NAME = "Name";
   protected final static String TAG_CARDINALITY = "Cardinality";
   protected final static String TAG_CAPACITY_STATE = "State";
+  protected final static String TAG_CAPACITY_LOCAL = "Local";
   protected final static String TAG_CAPACITYREQUIREMENTS = "CapacityRequirements";
   protected final static String TAG_CAPACITYREQUIREMENT = "CapacityRequirement";
   protected final static String TAG_ORDERTYPE = "Ordertype";

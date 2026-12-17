@@ -2494,7 +2494,7 @@ public class ApplicationManagementImpl extends FunctionGroup implements Applicat
       try {
         //Capacity neu anlegen
         XynaFactory.getInstance().getProcessing().getXynaScheduler().getCapacityManagement()
-            .addCapacity(capacity.getName(), capacity.getCardinality(), state, false);
+            .addCapacity(capacity.getName(), capacity.getCardinality(), state, capacity.isLocal());
       } catch (XPRC_CAPACITY_ALREADY_DEFINED e) {
         //Capacity existiert bereits
         if (keepExisting) {

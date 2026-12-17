@@ -327,6 +327,9 @@ public class ApplicationXmlEntry {
           element = doc.createElement(ApplicationXmlHandler.TAG_CARDINALITY);
           element.appendChild(doc.createTextNode(Integer.toString(entry.getCardinality())));
           entryElement.appendChild(element);
+          element = doc.createElement(ApplicationXmlHandler.TAG_CAPACITY_LOCAL);
+          element.appendChild(doc.createTextNode(Boolean.toString(entry.isLocal())));
+          entryElement.appendChild(element);
           if (entry.getState() != null) {
             element = doc.createElement(ApplicationXmlHandler.TAG_CAPACITY_STATE);
             element.appendChild(doc.createTextNode(String.valueOf(entry.getState())));
