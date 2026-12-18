@@ -192,7 +192,7 @@
     </macrodef>
 
   <!-- = = = = = = = = = = = = = = = = =
-          macrodef: genCodeClass          
+          macrodef: genCodeClass
          = = = = = = = = = = = = = = = = =
 -->
   <macrodef name="genCodeClass">
@@ -241,7 +241,7 @@
     </sequential>
   </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
          macro: xynaTarget
          ================================= -->
     <macrodef name="xynaTarget">
@@ -288,7 +288,7 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
          macro: copyJar
          ================================= -->
     <macrodef name="copyJar">
@@ -305,8 +305,8 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
-         macro: copyLicense 
+    <!-- =================================
+         macro: copyLicense
          ================================= -->
     <macrodef name="copyLicense">
         <attribute name="from"/>
@@ -329,7 +329,7 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
          macro: touchUnfreeJar
          ================================= -->
     <macrodef name="touchUnfreeJar">
@@ -352,7 +352,7 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
           macro: checkServerProperties
           ================================= -->
     <macrodef name="checkServerProperties">
@@ -370,7 +370,7 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
           macro: javaCompile
           ================================= -->
     <macrodef name="javaCompile">
@@ -418,8 +418,8 @@
     </macrodef>
 
 
-    <!-- ================================= 
-      macro: custom-ssh-exec         
+    <!-- =================================
+      macro: custom-ssh-exec
       ================================= -->
     <macrodef name="custom-ssh-exec">
         <attribute name="host" />
@@ -456,8 +456,8 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
-      macro: custom-scp-to-remote        
+    <!-- =================================
+      macro: custom-scp-to-remote
       ================================= -->
     <macrodef name="custom-scp-to-remote">
         <attribute name="fromdir" />
@@ -501,8 +501,8 @@
     </macrodef>
 
 
-    <!-- ================================= 
-        macro: default-scp-to-remote        
+    <!-- =================================
+        macro: default-scp-to-remote
         ================================= -->
     <macrodef name="default-scp-to-remote">
         <attribute name="fromdir" />
@@ -524,8 +524,8 @@
     </macrodef>
 
 
-    <!-- ================================= 
-        macro: custom-scp-from-remote        
+    <!-- =================================
+        macro: custom-scp-from-remote
         ================================= -->
     <macrodef name="custom-scp-from-remote">
         <attribute name="fromFile" />
@@ -573,8 +573,8 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
-        macro: default-scp-from-remote        
+    <!-- =================================
+        macro: default-scp-from-remote
         ================================= -->
     <macrodef name="default-scp-from-remote">
         <attribute name="fromFile" />
@@ -594,8 +594,8 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
-        macro: supply-mdm-jar        
+    <!-- =================================
+        macro: supply-mdm-jar
         ================================= -->
     <macrodef name="supply-mdm-jar">
         <attribute name="type" /> <!-- mdmimpl/trigger/filter -->
@@ -611,7 +611,7 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
         macro: determine-workspace-revision
         ================================= -->
     <macrodef name="determine-revision">
@@ -633,7 +633,7 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
         macro: install-maven-artifact
         ================================= -->
     <macrodef name="install-maven-artifact">
@@ -649,7 +649,7 @@
         </sequential>
     </macrodef>
 
-    <!-- ================================= 
+    <!-- =================================
         macro: resolve
         ================================= -->
     <macrodef name="resolve">
@@ -681,7 +681,7 @@
 			    </jar>
         </sequential>
     </macrodef>
-  
+
 
     <!-- =================================
         macro: loadLicenses
@@ -691,7 +691,7 @@
         <attribute name="pom" default="${basedir}/pom.xml" />
         <sequential>
             <exec osfamily="windows" executable="cmd" outputproperty="exec.output">
-                <env key="MAVEN_OPTS" value="${env.MAVEN_OPTS} -Dlog4j2.loggerContextFactory=org.apache.logging.log4j.simple.SimpleLoggerContextFactory" />			
+                <env key="MAVEN_OPTS" value="${env.MAVEN_OPTS} -Dlog4j2.loggerContextFactory=org.apache.logging.log4j.simple.SimpleLoggerContextFactory" />
                 <arg value="/c"/>
                 <arg value="mvn"/>
                 <arg value="-f" />
@@ -703,7 +703,7 @@
                 <!--arg value="-Dlicense.organizeLicensesByDependencies=true" /-->
             </exec>
             <exec osfamily="unix" executable="mvn" outputproperty="exec.output">
-                <env key="MAVEN_OPTS" value="${env.MAVEN_OPTS} -Dlog4j2.loggerContextFactory=org.apache.logging.log4j.simple.SimpleLoggerContextFactory" />			
+                <env key="MAVEN_OPTS" value="${env.MAVEN_OPTS} -Dlog4j2.loggerContextFactory=org.apache.logging.log4j.simple.SimpleLoggerContextFactory" />
                 <arg value="-f" />
                 <arg value="@{pom}" />
                 <arg value="license:download-licenses" />
@@ -725,7 +725,17 @@
         <attribute name="type" description="type" />
         <attribute name="target" description="target" />
         <attribute name="version" description="OAS_Base version" />
+        <attribute name="generateMock" default="false" description="mock option in client applications" />
+        <attribute name="generateDataCapture" default="false" description="data capture option in client applications" />
         <sequential>
+            <local name="buildoasapp.generateMock.arg" />
+            <local name="buildoasapp.generateDataCapture.arg" />
+            <condition property="buildoasapp.generateMock.arg" value="--generateMock" else="">
+                <equals arg1="@{generateMock}" arg2="true" />
+            </condition>
+            <condition property="buildoasapp.generateDataCapture.arg" value="--generateDataCapture" else="">
+                <equals arg1="@{generateDataCapture}" arg2="true" />
+            </condition>
             <xmlproperty file="@{oas.dir}/../../filemgmt/application.xml" prefix="fileMgmt" />
             <java classname="xfmg.oas.offline.OASApplicationGeneration" fork="true" failonerror="true">
                 <arg value="@{yaml}" />
@@ -735,6 +745,8 @@
                 <arg value="@{version}" />
                 <arg value="--fileMgmtVersion" />
                 <arg value="${fileMgmt.Application(versionName)}" />
+                <arg line="${buildoasapp.generateMock.arg}" />
+                <arg line="${buildoasapp.generateDataCapture.arg}" />
                 <classpath>
                     <fileset dir="${root.dir}/installation/build/lib/oas">
                         <include name="*.jar" />
