@@ -148,7 +148,6 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
     McpServerConfigurationParameter config = (McpServerConfigurationParameter) baseConfig;
     try {
       tc.readHeader();
-      tc.readPayload();
     } catch (Exception e) {
       return FilterResponse.notResponsible();
     }
@@ -160,6 +159,13 @@ public class McpServerFilter extends ConnectionFilter<HTTPTriggerConnection> {
         logger.debug(String.format("This MCP Filter is not responsible for %s. Endpoint: %s", url, config.getEndpoint()));
       }
       return FilterResponse.notResponsible();
+    }
+
+    try {
+      tc.readPayload();
+    } catch (Exception e) {
+      ErrorMessages.sendInternalError(tc, null, "reading request payload");
+      FilterResponse.responsibleWithoutXynaorder();
     }
 
     String authorization = tc.getHeader().getProperty(HTTPTriggerConnection.PROP_KEY_AUTHORIZATION);

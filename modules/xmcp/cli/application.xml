@@ -23,7 +23,7 @@
     <RuntimeContextRequirements>
       <RuntimeContextRequirement>
         <ApplicationName>ModelContextProtocol</ApplicationName>
-        <VersionName>1.0.0</VersionName>
+        <VersionName>1.0.1</VersionName>
       </RuntimeContextRequirement>
     </RuntimeContextRequirements>
   </ApplicationInfo>

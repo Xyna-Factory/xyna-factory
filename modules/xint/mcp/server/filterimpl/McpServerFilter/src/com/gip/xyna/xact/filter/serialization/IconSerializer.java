@@ -39,9 +39,11 @@ public class IconSerializer implements JsonSerializable {
   @Override
   public void toJson(JsonBuilder jb) {
     jb.addStringAttribute("src", icon.getSrc());
-    jb.addStringAttribute("mimeType", icon.getMimeType());
-    jb.addStringListAttribute("sizes", icon.getSizes());
-    jb.addStringAttribute("theme", icon.getTheme());
+    jb.addOptionalStringAttribute("mimeType", icon.getMimeType());
+    if (icon.getSizes() != null) {
+      jb.addStringListAttribute("sizes", icon.getSizes());
+    }
+    jb.addOptionalStringAttribute("theme", icon.getTheme());
   }
 
 }

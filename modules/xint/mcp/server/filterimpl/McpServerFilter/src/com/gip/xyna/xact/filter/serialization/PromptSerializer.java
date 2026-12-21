@@ -41,8 +41,8 @@ public class PromptSerializer implements JsonSerializable {
   @Override
   public void toJson(JsonBuilder jb) {
     jb.addStringAttribute("name", prompt.getName());
-    jb.addStringAttribute("title", prompt.getTitle());
-    jb.addStringAttribute("description", prompt.getDescription());
+    jb.addOptionalStringAttribute("title", prompt.getTitle());
+    jb.addOptionalStringAttribute("description", prompt.getDescription());
     if (prompt.getArguments() != null) {
       jb.addListAttribute("arguments");
       for (PromptArgument argument : prompt.getArguments()) {

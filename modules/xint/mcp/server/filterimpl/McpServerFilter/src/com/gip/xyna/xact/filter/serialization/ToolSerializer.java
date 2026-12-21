@@ -44,11 +44,18 @@ public class ToolSerializer implements JsonSerializable {
   @Override
   public void toJson(JsonBuilder jb) {
     jb.addStringAttribute("name", tool.getName());
-    jb.addStringAttribute("title", tool.getTitel());
-    jb.addStringAttribute("description", tool.getDescription());
+    jb.addOptionalStringAttribute("title", tool.getTitle());
+
+    // breaking change: Member rename
+    if (tool.getTitle() == null) {
+      jb.addOptionalStringAttribute("title", tool.getTitle());
+    }
+
+    jb.addOptionalStringAttribute("description", tool.getDescription());
+
     jb.addObjectAttribute("inputSchema", new JsonObjectSerializer(tool.getInputSchema()));
-    if (era == Era.MODERN && tool.getOutputSchema() != null) {
-      jb.addObjectAttribute("outputSchema", new JsonObjectSerializer(tool.getOutputSchema()));
+    if (tool.getOutputSchema() != null) {
+      jb.addOptionalObjectAttribute("outputSchema", new JsonObjectSerializer(tool.getOutputSchema()));
     }
     if (tool.getIcons() != null && !tool.getIcons().isEmpty()) {
       jb.addListAttribute("icons");

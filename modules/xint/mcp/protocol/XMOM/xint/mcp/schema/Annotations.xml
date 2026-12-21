@@ -27,7 +27,7 @@
   </Data>
   <Data Label="Priority" VariableName="priority">
     <Meta>
-      <Type>double</Type>
+      <Type>Double</Type>
       <Documentation>A number from 0.0 to 1.0 indicating the importance of this resource. A value of 1 means “most important” (effectively required), while 0 means “least important” (entirely optional).</Documentation>
     </Meta>
   </Data>
