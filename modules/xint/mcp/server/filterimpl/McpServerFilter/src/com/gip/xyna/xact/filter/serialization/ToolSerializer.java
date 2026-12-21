@@ -48,7 +48,7 @@ public class ToolSerializer implements JsonSerializable {
 
     // breaking change: Member rename
     if (tool.getTitle() == null) {
-      jb.addOptionalStringAttribute("title", tool.getTitle());
+      jb.addOptionalStringAttribute("title", tool.getTitel());
     }
 
     jb.addOptionalStringAttribute("description", tool.getDescription());
