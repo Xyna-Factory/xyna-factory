@@ -1092,6 +1092,21 @@ public class CapacityManagement extends FunctionGroup
     @Override
     public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
                                      boolean compatibilityMode) {
+      CMSharedResource previous = cmAlgorithm instanceof CMSharedResource ? (CMSharedResource) cmAlgorithm : null;
+      if (previous != null) {
+        previous.prepareForConfigurationChange();
+      }
+      try {
+        changeConfiguration(from, to, copyContent, compatibilityMode);
+      } finally {
+        if (previous != null && cmAlgorithm == previous) {
+          previous.cancelConfigurationChange();
+        }
+      }
+    }
+
+    private void changeConfiguration(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                     boolean compatibilityMode) {
       if (!copyContent) {
         if (to == null) {
           cmAlgorithmBuilder.local();
@@ -1103,7 +1118,6 @@ public class CapacityManagement extends FunctionGroup
       }
       
       List<CapacityInformation> caps;
-      CapacityManagementInterface oldAlgo = cmAlgorithm;
       try {
         caps = cmAlgorithm.listCapacities();
       } catch (XPRC_ClusterStateChangedException e) {
@@ -1114,7 +1128,7 @@ public class CapacityManagement extends FunctionGroup
         cmAlgorithmBuilder.local();
         for (CapacityInformation info : caps) {
           try {
-            cmAlgorithm.addCapacity(info.getName(), info.getCardinality(), info.getState(), false);
+            cmAlgorithm.addCapacity(info.getName(), info.getCardinality(), info.getState(), info.isLocal());
           } catch (XPRC_CAPACITY_ALREADY_DEFINED e) {
             //okay
           } catch (PersistenceLayerException e) {
@@ -1122,13 +1136,12 @@ public class CapacityManagement extends FunctionGroup
           }
         }
       } else {
-        cmAlgorithm.close();
-        cmAlgorithm = new CMSharedResource();
         SharedResourceRequestResult<SharedResourceCapacity> result = CMSharedResource.copyCapacitiesTo(to, caps, compatibilityMode);
         if (!result.isSuccess()) {
-          cmAlgorithm = oldAlgo;
           throw new RuntimeException("Could not copy Capacities to Shared Resource.", result.getException());
         }
+        cmAlgorithm.close();
+        cmAlgorithm = new CMSharedResource();
       }
     }
   }

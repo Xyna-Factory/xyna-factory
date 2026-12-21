@@ -324,6 +324,17 @@ public class SharedResourceManagementTest extends TestCase {
     assertEquals(List.of(true, false, true, false), publishedModes);
   }
 
+  public void testCapacityCopyPreservesLocalFlag() {
+    SharedResourcePortalTest.MemorySynchronizer synchronizer = new SharedResourcePortalTest.MemorySynchronizer();
+    SharedResourceRequestResult<SharedResourceCapacity> result = CMSharedResource.copyCapacitiesTo(synchronizer,
+        List.of(new CapacityInformation("local", 5, 0, State.ACTIVE, true)), false);
+    assertTrue(String.valueOf(result.getException()), result.isSuccess());
+    SharedResourceRequestResult<SharedResourceCapacity> read =
+        synchronizer.read(CMSharedResource.XYNA_CAP_SR_DEF, List.of("local"));
+    assertTrue(String.valueOf(read.getException()), read.isSuccess());
+    assertTrue(read.getResources().get(0).getValue().local);
+  }
+
   private void assertCopiedCapacities(SharedResourceSynchronizer synchronizer, byte expectedVersion) {
     SharedResourceRequestResult<SharedResourceCapacity> result =
         synchronizer.read(CMSharedResource.XYNA_CAP_SR_DEF, List.of("first", "second"));

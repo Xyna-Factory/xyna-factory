@@ -186,6 +186,11 @@ public class CapacityStorable extends ClusteredStorable<CapacityStorable> {
     return local;
   }
 
+  // Memory/XML persistence resolves getter names from the column name
+  public boolean getIsLocal() {
+    return isLocal();
+  }
+
   public void setLocal(boolean local) {
     this.local = local;
   }

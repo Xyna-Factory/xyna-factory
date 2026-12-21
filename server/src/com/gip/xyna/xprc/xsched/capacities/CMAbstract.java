@@ -307,6 +307,7 @@ public abstract class CMAbstract implements CapacityManagementInterface {
       newCapStorable.setName(name);
       newCapStorable.setCardinality(ownBinding == binding.intValue() ? cardOwn : cardForeign);
       newCapStorable.setState(state);
+      newCapStorable.setLocal(local);
       allCs.add(newCapStorable);
     }
 

@@ -21,9 +21,25 @@ import java.lang.reflect.Proxy;
 import java.sql.ResultSet;
 import java.util.Arrays;
 
+import com.gip.xyna.xnwh.persistence.Column;
+import com.gip.xyna.xnwh.persistence.memory.ColumnDeclaration;
+
 import junit.framework.TestCase;
 
 public class CapacityStorableLocalTest extends TestCase {
+
+  public void testMemoryPersistenceResolvesLocalColumnGetter() throws Exception {
+    Column column = CapacityStorable.class.getDeclaredField("local").getAnnotation(Column.class);
+    ColumnDeclaration declaration = new ColumnDeclaration(column, CapacityStorable.class, false, boolean.class);
+    assertNotNull("Memory result-set generation requires a getter for " + column.name(), declaration.getGetter());
+    java.lang.reflect.Method getter = CapacityStorable.class.getMethod(declaration.getGetter());
+    CapacityStorable capacity = new CapacityStorable();
+    assertEquals(Boolean.FALSE, getter.invoke(capacity));
+    for (boolean local : new boolean[] { true, false }) {
+      capacity.setLocal(local);
+      assertEquals(local, getter.invoke(capacity));
+    }
+  }
 
   public void testReaderAndCopyPreserveLocalIncludingLegacyNull() throws Exception {
     for (Boolean local : Arrays.asList(null, Boolean.FALSE, Boolean.TRUE)) {
