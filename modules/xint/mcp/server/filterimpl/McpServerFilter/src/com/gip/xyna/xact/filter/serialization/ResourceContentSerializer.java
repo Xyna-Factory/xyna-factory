@@ -41,7 +41,7 @@ public class ResourceContentSerializer implements JsonSerializable {
   @Override
   public void toJson(JsonBuilder jb) {
     jb.addStringAttribute("uri", content.getUri());
-    jb.addStringAttribute("mimeType", content.getMimeType());
+    jb.addOptionalStringAttribute("mimeType", content.getMimeType());
     if (content instanceof BinaryResourceContent) {
       jb.addStringAttribute("blob", ((BinaryResourceContent) content).getBlob());
     } else if (content instanceof TextResourceContent) {

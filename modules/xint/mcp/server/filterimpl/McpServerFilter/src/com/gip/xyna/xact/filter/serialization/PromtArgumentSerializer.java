@@ -39,11 +39,9 @@ public class PromtArgumentSerializer implements JsonSerializable {
   @Override
   public void toJson(JsonBuilder jb) {
     jb.addStringAttribute("name", argument.getName());
-    if (argument.getTitle() != null) {
-      jb.addStringAttribute("title", argument.getTitle());
-    }
-    jb.addStringAttribute("description", argument.getDescription());
-    jb.addBooleanAttribute("required", argument.getRequired());
+    jb.addOptionalStringAttribute("title", argument.getTitle());
+    jb.addOptionalStringAttribute("description", argument.getDescription());
+    jb.addOptionalBooleanAttribute("required", argument.getRequired());
   }
 
 }

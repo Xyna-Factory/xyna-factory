@@ -28,6 +28,13 @@
   <Data Label="Titel" VariableName="titel">
     <Meta>
       <Type>String</Type>
+      <Documentation>Deprecated. Use Title instead
+Optional human-readable name of the tool for display purposes.</Documentation>
+    </Meta>
+  </Data>
+  <Data Label="Title" VariableName="title">
+    <Meta>
+      <Type>String</Type>
       <Documentation>Optional human-readable name of the tool for display purposes.</Documentation>
     </Meta>
   </Data>

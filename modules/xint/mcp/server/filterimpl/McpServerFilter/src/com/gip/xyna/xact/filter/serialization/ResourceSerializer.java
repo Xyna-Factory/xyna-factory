@@ -41,9 +41,9 @@ public class ResourceSerializer implements JsonSerializable {
   public void toJson(JsonBuilder jb) {
     jb.addStringAttribute("uri", resource.getUri());
     jb.addStringAttribute("name", resource.getName());
-    jb.addStringAttribute("title", resource.getTitle());
-    jb.addStringAttribute("description", resource.getDescription());
-    jb.addStringAttribute("mimeType", resource.getMimeType());
+    jb.addOptionalStringAttribute("title", resource.getTitle());
+    jb.addOptionalStringAttribute("description", resource.getDescription());
+    jb.addOptionalStringAttribute("mimeType", resource.getMimeType());
     if (resource.getIcons() != null) {
       jb.addListAttribute("icons");
       for (Icon icon : resource.getIcons()) {

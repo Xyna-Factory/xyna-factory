@@ -113,7 +113,7 @@ public class ErrorMessages {
     jb.addNumberAttribute("code", ErrorCodes.JSON_RPC_INVALID_PARAMS);
     jb.addStringAttribute("message", String.format("Invalid params: %s '%s' not found", type, requestedPrimitive));
     jb.addObjectAttribute("data");
-    jb.addStringAttribute("name", String.format("nonexistent_%s", type));
+    jb.addStringAttribute("name", requestedPrimitive);
     jb.endObject();
     jb.endObject();
     jb.endObject();

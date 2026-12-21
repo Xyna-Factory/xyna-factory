@@ -41,8 +41,8 @@ public class AnnotationsSerializer implements JsonSerializable {
     if (annotations.getAudience() != null) {
       jb.addStringListAttribute("audience", annotations.getAudience());
     }
-    jb.addNumberAttribute("priority", annotations.getPriority());
-    jb.addNumberAttribute("lastModified", annotations.getLastModified());
+    jb.addOptionalNumberAttribute("priority", annotations.getPriority());
+    jb.addOptionalNumberAttribute("lastModified", annotations.getLastModified());
   }
 
 }
