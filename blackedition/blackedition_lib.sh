@@ -972,9 +972,10 @@ replace_versioned_file () {
   local TARGET_DIR=$2
   local SOURCE_BASE_FILE=$(basename -- "$SOURCE_FILE")
   local TARGET_BASE_FILE=${SOURCE_BASE_FILE//[0-9]\.[0-9]\.[0-9]/*}
+  local IFS=
 
-  rm -f ${TARGET_DIR}/${TARGET_BASE_FILE}
-  ${VOLATILE_CP} -rp ${SOURCE_FILE} ${TARGET_DIR}
+  rm -f -- "${TARGET_DIR}"/${TARGET_BASE_FILE} || return
+  ${VOLATILE_CP} -rp "${SOURCE_FILE}" "${TARGET_DIR}"
 }
 
 replace_child_dirs () {
@@ -991,10 +992,13 @@ replace_child_dirs () {
 replace_child_versioned_files () {
   local SOURCE_DIR=$1
 
-  ${VOLATILE_MKDIR} -p ${INSTALL_PREFIX}/${SOURCE_DIR}
-  for file in ${SOURCE_DIR}/*; do
+  ${VOLATILE_MKDIR} -p "${INSTALL_PREFIX}/${SOURCE_DIR}" || return
+  local file
+  for file in "${SOURCE_DIR}"/*; do
     if [ -f "${file}" ]; then
-      replace_versioned_file ${file} ${INSTALL_PREFIX}/${SOURCE_DIR}
+      replace_versioned_file "${file}" "${INSTALL_PREFIX}/${SOURCE_DIR}" || return
+    elif [ -d "${file}" ] && [ ! -L "${file}" ]; then
+      replace_child_versioned_files "${file}" || return
     fi
   done
 }
