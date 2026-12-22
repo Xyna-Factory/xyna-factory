@@ -664,6 +664,10 @@ public class ImportDeliveryItem {
       if (e.getTagName().equals(DeliveryItemConstants.CAPACITY_ELEMENT)) {
         String name = e.getAttribute(DeliveryItemConstants.CAPACITY_NAME_ATTR).trim();
         int cardinality = Integer.parseInt(e.getAttribute(DeliveryItemConstants.CAPACITY_CARDINALITY_ATTR).trim());
+        boolean local = false;
+        if(e.hasAttribute(DeliveryItemConstants.CAPACITY_SCOPE_ATTR)) {
+          local = Boolean.parseBoolean(e.getAttribute(e.getAttribute(DeliveryItemConstants.CAPACITY_SCOPE_ATTR)));
+        }
 
         if (verboseOutput)
           logStream.println("Restoring Capacity: name=" + name + " cardinality=" + cardinality);
@@ -671,7 +675,7 @@ public class ImportDeliveryItem {
         XynaFactory.getPortalInstance().getXynaMultiChannelPortalPortal().removeCapacity(name);
         try {
           XynaFactory.getPortalInstance().getXynaMultiChannelPortalPortal()
-              .addCapacity(name, cardinality, CapacityManagement.State.ACTIVE);
+              .addCapacity(name, cardinality, CapacityManagement.State.ACTIVE, local);
         } catch (XPRC_CAPACITY_ALREADY_DEFINED e1) {
           logger.warn(null, e1);
           logStream.println("WARN: capacity " + name

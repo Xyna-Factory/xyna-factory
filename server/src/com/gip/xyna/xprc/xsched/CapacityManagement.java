@@ -64,7 +64,6 @@ import com.gip.xyna.xnwh.persistence.ODSConnection;
 import com.gip.xyna.xnwh.persistence.ODSConnectionType;
 import com.gip.xyna.xnwh.persistence.ODSImpl.PersistenceLayerInstances;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceConfigurationChangeListener;
-import com.gip.xyna.xnwh.sharedresources.SharedResourceInstance;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceManagement;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceRequestResult;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceSynchronizer;
@@ -495,10 +494,10 @@ public class CapacityManagement extends FunctionGroup
     throw new UnsupportedOperationException("close ist not supported");
   }
   
-  public boolean addCapacity(String name, int cardinality, State state) throws XPRC_CAPACITY_ALREADY_DEFINED,
+  public boolean addCapacity(String name, int cardinality, State state, boolean local) throws XPRC_CAPACITY_ALREADY_DEFINED,
   PersistenceLayerException {
     try {
-      return cmAlgorithm.addCapacity(name,cardinality,state);
+      return cmAlgorithm.addCapacity(name, cardinality, state, local);
     } finally {
       callCapacityChangedListeners(name);
       capacityStatisticsStore.refresh();
@@ -1093,6 +1092,21 @@ public class CapacityManagement extends FunctionGroup
     @Override
     public void configurationChanged(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
                                      boolean compatibilityMode) {
+      CMSharedResource previous = cmAlgorithm instanceof CMSharedResource ? (CMSharedResource) cmAlgorithm : null;
+      if (previous != null) {
+        previous.prepareForConfigurationChange();
+      }
+      try {
+        changeConfiguration(from, to, copyContent, compatibilityMode);
+      } finally {
+        if (previous != null && cmAlgorithm == previous) {
+          previous.cancelConfigurationChange();
+        }
+      }
+    }
+
+    private void changeConfiguration(SharedResourceSynchronizer from, SharedResourceSynchronizer to, boolean copyContent,
+                                     boolean compatibilityMode) {
       if (!copyContent) {
         if (to == null) {
           cmAlgorithmBuilder.local();
@@ -1104,7 +1118,6 @@ public class CapacityManagement extends FunctionGroup
       }
       
       List<CapacityInformation> caps;
-      CapacityManagementInterface oldAlgo = cmAlgorithm;
       try {
         caps = cmAlgorithm.listCapacities();
       } catch (XPRC_ClusterStateChangedException e) {
@@ -1115,7 +1128,7 @@ public class CapacityManagement extends FunctionGroup
         cmAlgorithmBuilder.local();
         for (CapacityInformation info : caps) {
           try {
-            cmAlgorithm.addCapacity(info.getName(), info.getCardinality(), info.getState());
+            cmAlgorithm.addCapacity(info.getName(), info.getCardinality(), info.getState(), info.isLocal());
           } catch (XPRC_CAPACITY_ALREADY_DEFINED e) {
             //okay
           } catch (PersistenceLayerException e) {
@@ -1123,19 +1136,12 @@ public class CapacityManagement extends FunctionGroup
           }
         }
       } else {
-        cmAlgorithm.close();
-        cmAlgorithm = new CMSharedResource();
-        List<SharedResourceInstance<SharedResourceCapacity>> data = new ArrayList<>();
-        long now = System.currentTimeMillis();
-        for (CapacityInformation info : caps) {
-          SharedResourceCapacity instance = new SharedResourceCapacity(info.getCardinality(), info.getState().toString());
-          data.add(new SharedResourceInstance<SharedResourceCapacity>(info.getName(), now, instance));
-        }
-        SharedResourceRequestResult<SharedResourceCapacity> result = to.create(CMSharedResource.XYNA_CAP_SR_DEF, data);
+        SharedResourceRequestResult<SharedResourceCapacity> result = CMSharedResource.copyCapacitiesTo(to, caps, compatibilityMode);
         if (!result.isSuccess()) {
-          cmAlgorithm = oldAlgo;
           throw new RuntimeException("Could not copy Capacities to Shared Resource.", result.getException());
         }
+        cmAlgorithm.close();
+        cmAlgorithm = new CMSharedResource();
       }
     }
   }

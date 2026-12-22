@@ -102,6 +102,7 @@ public class DeliveryItemConstants {
   public static final String CAPACITY_NAME_ATTR = "name";
   public static final String CAPACITY_CARDINALITY_ATTR = "cardinality";
   public static final String CAPACITY_STATE_ATTR = "state";
+  public static final String CAPACITY_SCOPE_ATTR = "scope";
 
   public static final String CAPACITYMAPPING_SECTION = "CapacityMappings";
   public static final String CAPACITYMAPPING_ELEMENT = "CapacityMapping";

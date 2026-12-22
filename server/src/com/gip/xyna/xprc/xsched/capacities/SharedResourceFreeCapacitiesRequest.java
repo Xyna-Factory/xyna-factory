@@ -22,7 +22,7 @@ package com.gip.xyna.xprc.xsched.capacities;
 public class SharedResourceFreeCapacitiesRequest {
 
   /* package */ enum CapacityMethod {
-    free, force, transferable
+    free, force, transferable, undo, reconcile
   }
 
 

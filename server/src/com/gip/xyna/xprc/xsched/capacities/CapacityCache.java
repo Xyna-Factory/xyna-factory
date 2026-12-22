@@ -235,18 +235,21 @@ public class CapacityCache implements Iterable<CapacityCache.CapacityEntry> {
     protected int totalCardinality;
     protected int ownCardinality;
     protected State state;
+    protected boolean local;
     protected int usable; //zum Schedulen verwendbare Capacity-Anzahl.
     protected boolean reservedForOtherBinding = false;
     
     public AbstractCapacityEntryInformation() {}
-    
+
+
     public AbstractCapacityEntryInformation(String capacityName, int totalCardinality, int ownCardinality,
-                                    State state, int usable, int reserved) {
+                                    State state, int usable, int reserved, boolean local) {
       this.capacityName = capacityName;
       this.totalCardinality = totalCardinality;
       this.ownCardinality = ownCardinality;
       this.state = state;
       this.usable = usable;
+      this.local = local;
     }
 
     public AbstractCapacityEntryInformation(AbstractCapacityEntryInformation ce) {
@@ -255,6 +258,7 @@ public class CapacityCache implements Iterable<CapacityCache.CapacityEntry> {
       this.ownCardinality = ce.ownCardinality;
       this.state = ce.state;
       this.usable = ce.usable;
+      this.local = ce.local;
     }
 
     public abstract int getInUse();
@@ -264,9 +268,13 @@ public class CapacityCache implements Iterable<CapacityCache.CapacityEntry> {
     }
 
     public CapacityInformation getCapacityInformation() {
-      return new CapacityInformation(capacityName, ownCardinality, getInUse(), state);
+      return new CapacityInformation(capacityName, ownCardinality, getInUse(), state, local);
     }
-    
+
+    public boolean isLocal() {
+      return local;
+    }
+
     public boolean hasReservedForOtherBinding() {
       return reservedForOtherBinding;
     }
@@ -315,7 +323,12 @@ public class CapacityCache implements Iterable<CapacityCache.CapacityEntry> {
 
     public CapacityEntryInformation(String capacityName, int totalCardinality, int ownCardinality,
                                             State state, int usable, int freed, int reserved) {
-      super(capacityName, totalCardinality, ownCardinality, state, usable, reserved);
+      this(capacityName, totalCardinality, ownCardinality, state, usable, freed, reserved, false);
+    }
+
+    public CapacityEntryInformation(String capacityName, int totalCardinality, int ownCardinality,
+                                            State state, int usable, int freed, int reserved, boolean local) {
+      super(capacityName, totalCardinality, ownCardinality, state, usable, reserved, local);
       this.inUse = ownCardinality-usable-freed;
     }
 
@@ -362,6 +375,7 @@ public class CapacityCache implements Iterable<CapacityCache.CapacityEntry> {
       this.capacityName = own.getName();
       this.ownCardinality = own.getCardinality();
       this.state = own.getState();
+      this.local = own.isLocal();
       this.binding = own.getBinding();
       this.totalCardinality = capacityStorables.getTotalCardinality();
       this.usedCounter = new AtomicInteger(0);
@@ -422,6 +436,7 @@ public class CapacityCache implements Iterable<CapacityCache.CapacityEntry> {
       try {
         CapacityStorable own = capacityStorables.getOwn();
         this.state = own.getState();
+        this.local = own.isLocal();
         this.binding = own.getBinding();
         this.totalCardinality = capacityStorables.getTotalCardinality();
         int newOwnCardinality = own.getCardinality();
@@ -590,7 +605,7 @@ public class CapacityCache implements Iterable<CapacityCache.CapacityEntry> {
     }
 
     public CapacityInformation getCapacityInformation() {
-      return new CapacityInformation(capacityName, ownCardinality, usedCounter.get(), state);
+      return new CapacityInformation(capacityName, ownCardinality, usedCounter.get(), state, local);
     }
 
     public void fillCapacityUsageSlotInformation(ExtendedCapacityUsageInformation ecui, int privateCapacityIndex) {

@@ -27,7 +27,6 @@ import com.gip.xyna.XynaFactory;
 import com.gip.xyna.xnwh.persistence.ODSConnection;
 import com.gip.xyna.xnwh.persistence.PersistenceLayerException;
 import com.gip.xyna.xprc.xsched.CapacityStorable;
-import com.gip.xyna.xprc.xsched.CapacityManagement.State;
 
 
 /**
@@ -155,9 +154,9 @@ public abstract class UpdateAllCapacityStorables {
       }
       
       ArrayList<CapacityStorable> ownCapacities = new ArrayList<CapacityStorable>();
-      HashMap<String,State> caps = new HashMap<String,State>();
+      HashMap<String,CapacityStorable> caps = new HashMap<String,CapacityStorable>();
       for (CapacityStorable cs : allCapacities) {
-        caps.put(cs.getName(), cs.getState() );
+        caps.put(cs.getName(), cs);
         if( ownBinding == cs.getBinding() ) {
           ownCapacities.add(cs);
         }
@@ -168,12 +167,13 @@ public abstract class UpdateAllCapacityStorables {
         }
       }
 
-      for( Map.Entry<String,State> cap : caps.entrySet() ) {
+      for( Map.Entry<String,CapacityStorable> cap : caps.entrySet() ) {
         long newId = XynaFactory.getInstance().getIDGenerator().getUniqueId(); // langsam: IDGenerator braucht potentiell IO calls
         CapacityStorable newCapStorable = new CapacityStorable(newId, ownBinding);
         newCapStorable.setName(cap.getKey());
         newCapStorable.setCardinality(0);
-        newCapStorable.setState(cap.getValue());
+        newCapStorable.setState(cap.getValue().getState());
+        newCapStorable.setLocal(cap.getValue().isLocal());
         ownCapacities.add(newCapStorable);
       }
       

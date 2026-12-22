@@ -17,8 +17,12 @@
  */
 package com.gip.xyna.xprc.xsched.capacities;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertThrows;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,7 +70,7 @@ public class CMSharedResourceTest extends TestCase {
 
 
   private CMSharedResource newInstance() {
-    CMSharedResource instance = new CMSharedResource(store, () -> maxAge, () -> now);
+    CMSharedResource instance = new CMSharedResource(store, () -> maxAge, () -> now, () -> {});
     instances.add(instance);
     return instance;
   }
@@ -92,6 +96,386 @@ public class CMSharedResourceTest extends TestCase {
 
   private static Capacity cap(String name, int cardinality) {
     return new Capacity(name, cardinality);
+  }
+
+  @SuppressWarnings("deprecation")
+  public void testLegacyAddCapacityDefaultsToGlobal() throws Exception {
+    List<Boolean> flags = new ArrayList<>();
+    CapacityManagementInterface implementation = new CMUnsupported(null, CMUnsupported.Cause.Unitialized) {
+      @Override
+      public boolean addCapacity(String name, int cardinality, State state, boolean local) {
+        flags.add(local);
+        return true;
+      }
+    };
+
+    assertTrue(implementation.addCapacity("old", 2, State.ACTIVE));
+    assertTrue(implementation.addCapacity("new", 3, State.ACTIVE, true));
+    assertEquals(List.of(false, true), flags);
+  }
+
+  public void testLocalFlagIsPreservedOnCapacityCreation() throws Exception {
+    assertTrue(cm.addCapacity("local-request", 3, State.ACTIVE, true));
+    assertTrue(store.get("local-request").local);
+  }
+
+  public void testCapacityInformationReflectsStoredLocalFlag() {
+    store.add("global", 3, State.ACTIVE);
+    store.add("local", 5, State.DISABLED);
+    store.get("local").local = true;
+
+    assertFalse(cm.getCapacityInformation("global").isLocal());
+    assertTrue(cm.getCapacityInformation("local").isLocal());
+    Map<String, Boolean> flags = new LinkedHashMap<>();
+    cm.listCapacities().forEach(info -> flags.put(info.getName(), info.isLocal()));
+    assertEquals(Map.of("global", false, "local", true), flags);
+  }
+
+  public void testLocalCapacitiesAreIndependentAndDoNotWriteToStore() {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    CMSharedResource other = newInstance();
+    SchedulingData first = data(cap("local", 1));
+    SchedulingData second = data(cap("local", 1));
+    assertTrue(prepare(cm, 1, first).isAllocated());
+    assertTrue(prepare(other, 2, second).isAllocated());
+
+    store.resetCounters();
+    assertTrue(cm.commitCapacityAllocation(order(1), first).isAllocated());
+    assertTrue(other.commitCapacityAllocation(order(2), second).isAllocated());
+    assertFalse(prepare(cm, 3, data(cap("local", 1))).isAllocated());
+    assertEquals(0, store.calls());
+    assertEquals(0, store.get("local").inuse);
+    assertTrue(store.get("local").orders.isEmpty());
+
+    cm.undoAllocation(order(1), first);
+    assertTrue(other.forceFreeCapacities(2));
+    assertEquals(0, store.calls());
+    assertTrue(schedule(cm, 3, data(cap("local", 1))).isAllocated());
+  }
+
+  public void testLocalDefinitionRefreshAndDrain() {
+    store.add("local", 2, State.ACTIVE);
+    store.get("local").local = true;
+    assertTrue(schedule(cm, 1, data(cap("local", 2))).isAllocated());
+
+    store.get("local").cardinality = 1;
+    now += maxAge;
+    assertFalse(prepare(cm, 2, data(cap("local", 1))).isAllocated());
+    assertEquals(2, cm.getCapacityInformation("local").getInuse());
+    assertTrue(cm.forceFreeCapacities(1));
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+
+    store.data.remove("local");
+    now += maxAge;
+    assertFalse(prepare(cm, 3, data(cap("local", 1))).isAllocated());
+    store.add("local", 1, State.ACTIVE);
+    now += maxAge;
+    assertTrue(schedule(cm, 3, data(cap("local", 1))).isAllocated());
+    assertTrue(cm.forceFreeCapacities(2));
+    assertEquals(1, store.get("local").inuse);
+  }
+
+  public void testRecreatedLocalDefinitionHasSeparateDrainingPool() {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    assertTrue(schedule(cm, 1, data(cap("local", 1))).isAllocated());
+    store.data.remove("local");
+    now += maxAge;
+    assertFalse(prepare(cm, 2, data(cap("local", 1))).isAllocated());
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    now += maxAge;
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+    assertTrue(cm.forceFreeCapacities(1));
+    assertFalse(prepare(cm, 3, data(cap("local", 1))).isAllocated());
+    assertTrue(cm.forceFreeCapacities(2));
+    assertTrue(schedule(cm, 3, data(cap("local", 1))).isAllocated());
+  }
+
+  public void testFailedLocalDefinitionRefreshDoesNotDiscardUsage() {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    assertTrue(schedule(cm, 1, data(cap("local", 1))).isAllocated());
+    maxAge = 0;
+    store.failRead = true;
+    assertFalse(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+    store.failRead = false;
+    assertFalse(prepare(cm, 2, data(cap("local", 1))).isAllocated());
+    assertTrue(cm.forceFreeCapacities(1));
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+  }
+
+  public void testLocalDefinitionChangedDuringReadIsNotAllocated() {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    store.afterRead = () -> {
+      store.afterRead = null;
+      cm.changeState("local", State.DISABLED);
+    };
+    assertFalse(schedule(cm, 1, data(cap("local", 1))).isAllocated());
+    assertEquals(0, store.get("local").inuse);
+    assertFalse(prepare(cm, 2, data(cap("local", 1))).isAllocated());
+  }
+
+  public void testLocalDisableIsObservedOnRefreshAndPreservesUsage() {
+    store.add("local", 2, State.ACTIVE);
+    store.get("local").local = true;
+    assertTrue(schedule(cm, 1, data(cap("local", 1))).isAllocated());
+    store.get("local").stateString = State.DISABLED.toString();
+    now += maxAge;
+    CapacityAllocationResult result = prepare(cm, 2, data(cap("local", 1)));
+    assertFalse(result.isAllocated());
+    assertEquals(OrderInstanceStatus.WAITING_FOR_CAPACITY, result.getOrderInstanceStatus());
+    assertTrue(cm.forceFreeCapacities(1));
+    store.get("local").stateString = State.ACTIVE.toString();
+    now += maxAge;
+    assertTrue(schedule(cm, 2, data(cap("local", 2))).isAllocated());
+  }
+
+  public void testConfigurationChangeCannotDiscardLocalAllocations() {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    assertTrue(schedule(cm, 1, data(cap("local", 1))).isAllocated());
+    assertThrows(IllegalStateException.class, () -> cm.prepareForConfigurationChange());
+    assertTrue(cm.forceFreeCapacities(1));
+    cm.prepareForConfigurationChange();
+    assertFalse(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+    cm.cancelConfigurationChange();
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+  }
+
+  public void testLocalAllocationsAreSerialized() throws Exception {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    assertTrue(prepare(cm, 1, data(cap("local", 1))).isAllocated());
+    cm.undoAllocation(order(1), data(cap("local", 1)));
+    java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(8);
+    try {
+      List<java.util.concurrent.Future<Boolean>> results = new ArrayList<>();
+      for (long id = 1; id <= 20; id++) {
+        final long orderId = id;
+        results.add(executor.submit(() -> schedule(cm, orderId, data(cap("local", 1))).isAllocated()));
+      }
+      int successes = 0;
+      for (java.util.concurrent.Future<Boolean> result : results) {
+        if (result.get()) {
+          successes++;
+        }
+      }
+      assertEquals(1, successes);
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  public void testMixedAllocationFailureDoesNotReserveLocalCapacity() {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    store.add("global", 0, State.ACTIVE);
+    SchedulingData mixed = data(cap("local", 1), cap("global", 1));
+    assertFalse(schedule(cm, 1, mixed).isAllocated());
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+    assertEquals(0, store.get("local").inuse);
+    assertEquals(0, store.get("global").inuse);
+  }
+
+  public void testMixedAllocationCommitAndUndo() {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    store.add("global", 1, State.ACTIVE);
+    SchedulingData sd = data(cap("local", 1), cap("global", 1));
+    assertTrue(schedule(cm, 1, sd).isAllocated());
+    assertEquals(1, store.get("global").inuse);
+    assertEquals(0, store.get("local").inuse);
+    assertFalse(prepare(cm, 2, data(cap("local", 1))).isAllocated());
+    cm.undoAllocation(order(1), sd);
+    assertEquals(0, store.get("global").inuse);
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+  }
+
+  public void testGlobalToLocalChangeAtCommitRetriesWithoutSharedAllocation() {
+    store.add("capacity", 1, State.ACTIVE);
+    SchedulingData sd = data(cap("capacity", 1));
+    assertTrue(prepare(cm, 1, sd).isAllocated());
+    store.get("capacity").local = true;
+    CapacityAllocationResult result = cm.commitCapacityAllocation(order(1), sd);
+    assertFalse(result.isAllocated());
+    assertEquals(OrderInstanceStatus.WAITING_FOR_CAPACITY, result.getOrderInstanceStatus());
+    cm.undoAllocation(order(1), sd);
+    assertTrue(schedule(cm, 1, sd).isAllocated());
+    assertEquals(0, store.get("capacity").inuse);
+  }
+
+  public void testUncertainMixedAllocationIsReconciled() throws Exception {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    store.add("global", 1, State.ACTIVE);
+    java.util.concurrent.atomic.AtomicInteger notifications = new java.util.concurrent.atomic.AtomicInteger();
+    cm.close();
+    instances.remove(cm);
+    cm = new CMSharedResource(store, () -> maxAge, () -> now, notifications::incrementAndGet);
+    instances.add(cm);
+    SchedulingData sd = data(cap("local", 1), cap("global", 1));
+    assertTrue(prepare(cm, 1, sd).isAllocated());
+    store.failNextUpdateAfterCommit = true;
+    CapacityAllocationResult result = cm.commitCapacityAllocation(order(1), sd);
+    assertFalse(result.isAllocated());
+    assertEquals(OrderInstanceStatus.WAITING_FOR_CAPACITY, result.getOrderInstanceStatus());
+    cm.undoAllocation(order(1), sd);
+
+    java.lang.reflect.Method reconcile = CMSharedResource.class.getDeclaredMethod("reconcileAllocation", long.class);
+    reconcile.setAccessible(true);
+    assertTrue((Boolean) reconcile.invoke(cm, 1L));
+    assertTrue(notifications.get() > 0);
+    assertEquals(0, store.get("global").inuse);
+    assertTrue(store.get("global").orders.isEmpty());
+    assertTrue(schedule(cm, 2, data(cap("local", 1), cap("global", 1))).isAllocated());
+  }
+
+  public void testUncertainExtraGlobalMultiAllocationIsReconciled() throws Exception {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    store.add("global", 3, State.ACTIVE);
+    SchedulingData sd = data(cap("local", 1));
+    MultiAllocationCapacities multi = new MultiAllocationCapacities(cap("global", 1));
+    multi.setMinAllocation(1);
+    multi.setMaxAllocation(2);
+    sd.setMultiAllocationCapacities(multi);
+    assertTrue(prepare(cm, 1, sd).isAllocated());
+    store.failUpdateNumber = store.updates + 2;
+    assertTrue(cm.commitCapacityAllocation(order(1), sd).isAllocated());
+    assertEquals(1, multi.getAllocations());
+
+    java.lang.reflect.Method reconcile = CMSharedResource.class.getDeclaredMethod("reconcileAllocation", long.class);
+    reconcile.setAccessible(true);
+    assertTrue((Boolean) reconcile.invoke(cm, 1L));
+    assertEquals(1, store.get("global").inuse);
+    assertTrue(cm.forceFreeCapacities(1));
+  }
+
+  public void testUndoDuringUncertainExtraAllocationIsRetried() throws Exception {
+    store.add("local", 1, State.ACTIVE);
+    store.get("local").local = true;
+    store.add("global", 3, State.ACTIVE);
+    SchedulingData sd = data(cap("local", 1));
+    MultiAllocationCapacities multi = new MultiAllocationCapacities(cap("global", 1));
+    multi.setMinAllocation(1);
+    multi.setMaxAllocation(2);
+    sd.setMultiAllocationCapacities(multi);
+    assertTrue(prepare(cm, 1, sd).isAllocated());
+    store.failUpdateNumber = store.updates + 2;
+    assertTrue(cm.commitCapacityAllocation(order(1), sd).isAllocated());
+    cm.undoAllocation(order(1), sd);
+
+    java.lang.reflect.Method reconcile = CMSharedResource.class.getDeclaredMethod("reconcileAllocation", long.class);
+    reconcile.setAccessible(true);
+    assertTrue((Boolean) reconcile.invoke(cm, 1L));
+    java.lang.reflect.Method undo = CMSharedResource.class.getDeclaredMethod("undoAllocationInternal", long.class, boolean.class);
+    undo.setAccessible(true);
+    assertTrue((Boolean) undo.invoke(cm, 1L, false));
+    assertFalse(sd.isHasAcquiredCapacities());
+    assertEquals(0, store.get("global").inuse);
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+  }
+
+  public void testLocalTransferAndReleaseWithoutStoreAccess() throws Exception {
+    store.add("local", 2, State.ACTIVE);
+    store.get("local").local = true;
+    SchedulingData sd = data();
+    sd.setTransferCapacities(new TransferCapacities(cap("local", 2)));
+    assertTrue(schedule(cm, 1, sd).isAllocated());
+    java.lang.reflect.Method transfer =
+        CMSharedResource.class.getDeclaredMethod("transferCapacities", long.class, String.class, TransferCapacities.class);
+    transfer.setAccessible(true);
+    store.resetCounters();
+    assertTrue((Boolean) transfer.invoke(cm, 2L, "Order2", new TransferCapacities(1L, cap("local", 1))));
+    assertTrue(cm.forceFreeCapacities(1));
+    assertTrue(cm.forceFreeCapacities(2));
+    assertEquals(0, store.calls());
+    assertTrue(schedule(cm, 3, data(cap("local", 2))).isAllocated());
+  }
+
+  public void testPartialUseOfMultipleTransferredLocalCapacities() throws Exception {
+    store.add("local", 2, State.ACTIVE);
+    store.get("local").local = true;
+    SchedulingData sd = data();
+    sd.setTransferCapacities(new TransferCapacities(cap("local", 2)));
+    assertTrue(schedule(cm, 1, sd).isAllocated());
+    java.lang.reflect.Method transfer =
+        CMSharedResource.class.getDeclaredMethod("transferCapacities", long.class, String.class, TransferCapacities.class);
+    transfer.setAccessible(true);
+    assertTrue((Boolean) transfer.invoke(cm, 2L, "Order2", new TransferCapacities(1L, cap("local", 1))));
+    assertTrue((Boolean) transfer.invoke(cm, 2L, "Order2", new TransferCapacities(1L, cap("local", 1))));
+    assertTrue(schedule(cm, 2, data(cap("local", 1))).isAllocated());
+    assertFalse(prepare(cm, 3, data(cap("local", 1))).isAllocated());
+    assertTrue(cm.forceFreeCapacities(2));
+    assertTrue(schedule(cm, 3, data(cap("local", 2))).isAllocated());
+  }
+
+  public void testLocalMultiAllocationCountsGroupsWithoutStoreUpdates() {
+    store.add("local", 10, State.ACTIVE);
+    store.get("local").local = true;
+    SchedulingData sd = data();
+    MultiAllocationCapacities multi = new MultiAllocationCapacities(cap("local", 2));
+    multi.setMinAllocation(1);
+    multi.setMaxAllocation(3);
+    sd.setMultiAllocationCapacities(multi);
+    assertTrue(prepare(cm, 1, sd).isAllocated());
+    store.resetCounters();
+    assertTrue(cm.commitCapacityAllocation(order(1), sd).isAllocated());
+    assertEquals(3, multi.getAllocations());
+    assertEquals(0, store.calls());
+    assertEquals(0, store.get("local").inuse);
+    assertEquals(6, cm.getCapacityInformation("local").getInuse());
+  }
+
+  public void testLegacyCapacityBytesPreserveAllocationsInBothDirections() throws Exception {
+    byte[] legacyBytes = Base64.getDecoder().decode("AQoGDQIBVA4CTGVnYWN5T3JkZfICAkFDVElWxQ==");
+    SharedResourceInstance<SharedResourceCapacity> instance =
+        CMSharedResource.XYNA_CAP_SR_DEF.deserialize(legacyBytes, "capacity", 42L, (byte) 0);
+    SharedResourceCapacity capacity = instance.getValue();
+
+    assertEquals(5, capacity.cardinality);
+    assertEquals(3, capacity.inuse);
+    assertEquals("ACTIVE", capacity.stateString);
+    assertFalse(capacity.local);
+    assertEquals(1, capacity.orders.size());
+    Object order = capacity.orders.get(42L);
+    assertNotNull(order);
+    for (String fieldName : new String[] { "orderType", "capacityInstances", "transferableCapacityInstances",
+                                           "receivedTransferableCapacityInstances" }) {
+      Field field = order.getClass().getDeclaredField(fieldName);
+      field.setAccessible(true);
+      assertEquals(fieldName.equals("orderType") ? "LegacyOrder" : Integer.valueOf(1), field.get(order));
+    }
+    assertArrayEquals(legacyBytes, CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 0));
+    SharedResourceCapacity upgraded = CMSharedResource.XYNA_CAP_SR_DEF
+        .deserialize(CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 1), "capacity", 42L, (byte) 1).getValue();
+    assertFalse(upgraded.local);
+    assertArrayEquals(legacyBytes, CMSharedResource.XYNA_CAP_SR_DEF.serialize(upgraded, (byte) 0));
+    assertEquals(0, instance.getVersion());
+  }
+
+
+  public void testCurrentCapacityFormatPreservesLocalAndRejectsLegacyDowngrade() {
+    SharedResourceCapacity capacity = new SharedResourceCapacity(5, "ACTIVE");
+    capacity.local = true;
+    SharedResourceCapacity restored = CMSharedResource.XYNA_CAP_SR_DEF
+        .deserialize(CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 1), "capacity", 42L, (byte) 1).getValue();
+
+    assertTrue(restored.local);
+    assertEquals(5, restored.cardinality);
+    assertEquals("ACTIVE", restored.stateString);
+    assertTrue(CMSharedResource.copy(restored).local);
+    assertThrows(IllegalArgumentException.class, () -> CMSharedResource.XYNA_CAP_SR_DEF.serialize(capacity, (byte) 0));
+  }
+
+  public void testRenamePreservesLocalFlag() {
+    store.add("old", 5, State.ACTIVE);
+    store.get("old").local = true;
+    assertTrue(cm.changeCapacityName("old", "new"));
+    assertTrue(store.get("new").local);
   }
 
 
@@ -409,6 +793,9 @@ public class CMSharedResourceTest extends TestCase {
     private int creates;
     private int deletes;
     private Runnable afterRead;
+    private boolean failNextUpdateAfterCommit;
+    private int failUpdateNumber = -1;
+    private boolean failRead;
 
 
     private void add(String name, int cardinality, State state) {
@@ -457,6 +844,9 @@ public class CMSharedResourceTest extends TestCase {
 
     public SharedResourceRequestResult<SharedResourceCapacity> read(List<String> ids) {
       reads++;
+      if (failRead) {
+        return new SharedResourceRequestResult<>(false, new Exception("read failed"), null);
+      }
       List<SharedResourceInstance<SharedResourceCapacity>> result = new ArrayList<>();
       for (String id : ids) {
         if (data.containsKey(id)) {
@@ -506,6 +896,10 @@ public class CMSharedResourceTest extends TestCase {
       }
       for (SharedResourceInstance<SharedResourceCapacity> sri : updated) {
         data.put(sri.getId(), copy(sri));
+      }
+      if (failNextUpdateAfterCommit || updates == failUpdateNumber) {
+        failNextUpdateAfterCommit = false;
+        return new SharedResourceRequestResult<>(false, new Exception("commit outcome unknown"), null);
       }
       return new SharedResourceRequestResult<>(true, null, updated);
     }

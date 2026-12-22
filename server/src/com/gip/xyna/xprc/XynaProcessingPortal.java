@@ -167,8 +167,18 @@ public interface XynaProcessingPortal {
   public boolean removeCronLikeOrder(Long id) throws XPRC_CronLikeOrderStorageException, XPRC_CronRemovalException;
 
 
-  public boolean addCapacity(String string, int cardinality, State enumState) throws XPRC_CAPACITY_ALREADY_DEFINED,
-                  PersistenceLayerException;
+  @Deprecated
+  /**
+   * @deprecated Use {@link #addCapacity(String, int, State, boolean)} to specify the capacity scope.
+   */
+  public default boolean addCapacity(String name, int cardinality, State state)
+      throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException {
+    return addCapacity(name, cardinality, state, false);
+  }
+
+
+  public boolean addCapacity(String name, int cardinality, State state, boolean local)
+      throws XPRC_CAPACITY_ALREADY_DEFINED, PersistenceLayerException;
 
 
   public Collection<CapacityInformation> listCapacityInformation();

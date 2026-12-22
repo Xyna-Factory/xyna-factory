@@ -44,13 +44,15 @@ public class ListcapacitiesImpl extends XynaCommandImplementation<Listcapacities
       TreeSet<String> sortedOutput = new TreeSet<String>();
       if (capacities.size() > 0) {
         writeLineToCommandLine(statusOutputStream, "Listing capacities...");
-        String output = "";
+        StringBuilder output = new StringBuilder();
         for (CapacityInformation ci : capacities) {
-          output = "* Capacity '" + ci.getName() + "': ";
-          output += "usage " + ci.getInuse() + "/" + ci.getCardinality() + ", ";
-          output += "state " + ci.getState();
-          sortedOutput.add(output);
+          output.append("* Capacity '").append(ci.getName()).append("': ");
+          output.append("usage ").append(ci.getInuse()).append("/").append(ci.getCardinality()).append( ", ");
+          output.append("state ").append(ci.getState()).append(", ");
+          output.append("scope ").append(ci.isLocal() ? "local" : "global").append("\n");
         }
+        output.setLength(output.length() - "\n".length());
+        sortedOutput.add(output.toString());
         for (String outputLine : sortedOutput) {
           writeLineToCommandLine(statusOutputStream, outputLine);
         }

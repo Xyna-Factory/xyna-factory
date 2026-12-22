@@ -269,7 +269,7 @@ public abstract class CMAbstract implements CapacityManagementInterface {
     }
   }
 
-  public boolean addCapacity(String name, int cardinality, State state) throws XPRC_CAPACITY_ALREADY_DEFINED,
+  public boolean addCapacity(String name, int cardinality, State state, boolean local) throws XPRC_CAPACITY_ALREADY_DEFINED,
   PersistenceLayerException {
     assertCapacityNameNotNull(name);
 
@@ -307,6 +307,7 @@ public abstract class CMAbstract implements CapacityManagementInterface {
       newCapStorable.setName(name);
       newCapStorable.setCardinality(ownBinding == binding.intValue() ? cardOwn : cardForeign);
       newCapStorable.setState(state);
+      newCapStorable.setLocal(local);
       allCs.add(newCapStorable);
     }
 

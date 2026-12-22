@@ -46,6 +46,10 @@ import com.gip.xyna.xnwh.exceptions.XNWH_SharedResourceConcurrentUpdateException
 import com.gip.xyna.xnwh.exceptions.XNWH_SharedResourceInstanceDoesNotExist;
 import com.gip.xyna.xnwh.sharedresources.VersionedSharedResourceDefinitionTest.CurrentValue;
 import com.gip.xyna.xnwh.sharedresources.VersionedSharedResourceDefinitionTest.PreviousValue;
+import com.gip.xyna.xprc.xsched.CapacityInformation;
+import com.gip.xyna.xprc.xsched.CapacityManagement.State;
+import com.gip.xyna.xprc.xsched.capacities.CMSharedResource;
+import com.gip.xyna.xprc.xsched.capacities.CMSharedResource.SharedResourceCapacity;
 
 import junit.framework.TestCase;
 
@@ -280,6 +284,75 @@ public class SharedResourceManagementTest extends TestCase {
     assertTrue(management.isSharedResourceCompatibilityModeEnabled("test"));
     management.configureSharedResourceType("test", "sql", false);
     assertTrue(storage.types.get("test").isCompatibilityModeEnabled());
+  }
+
+  public void testCapacityCopyUsesResolvedTargetModeBeforeItIsPublished() throws Exception {
+    String type = CMSharedResource.XYNA_CAP_SR_DEF.getPath();
+    List<Boolean> receivedModes = new ArrayList<>();
+    List<Boolean> publishedModes = new ArrayList<>();
+    management.addSharedResource(CMSharedResource.XYNA_CAP_SR_DEF, (from, to, copy, mode) -> {
+      assertTrue(copy);
+      receivedModes.add(mode);
+      publishedModes.add(management.isSharedResourceCompatibilityModeEnabled(type));
+      SharedResourceRequestResult<SharedResourceCapacity> result = CMSharedResource.copyCapacitiesTo(to,
+          List.of(new CapacityInformation("first", 5, 0, State.ACTIVE, false),
+                  new CapacityInformation("second", 3, 0, State.DISABLED, false)), mode);
+      assertTrue(String.valueOf(result.getException()), result.isSuccess());
+    });
+
+    SharedResourcePortalTest.MemorySynchronizer current = new SharedResourcePortalTest.MemorySynchronizer();
+    SharedResourcePortalTest.MemorySynchronizer previous = new SharedResourcePortalTest.MemorySynchronizer();
+    SharedResourcePortalTest.MemorySynchronizer environmentCurrent = new SharedResourcePortalTest.MemorySynchronizer();
+    SharedResourcePortalTest.MemorySynchronizer environmentPrevious = new SharedResourcePortalTest.MemorySynchronizer();
+    synchronizers().put("current", current);
+    synchronizers().put("previous", previous);
+    synchronizers().put("environmentCurrent", environmentCurrent);
+    synchronizers().put("environmentPrevious", environmentPrevious);
+
+    management.configureSharedResourceType(type, "current", true, false, null);
+    assertCopiedCapacities(current, (byte) 1);
+    management.configureSharedResourceType(type, "previous", true, true, null);
+    assertCopiedCapacities(previous, (byte) 0);
+    environment.put("CAPACITY_MODE", "off");
+    management.configureSharedResourceType(type, "environmentCurrent", true, null, "CAPACITY_MODE");
+    assertCopiedCapacities(environmentCurrent, (byte) 1);
+    environment.put("CAPACITY_MODE", "on");
+    management.configureSharedResourceType(type, "environmentPrevious", true);
+    assertCopiedCapacities(environmentPrevious, (byte) 0);
+
+    assertEquals(List.of(false, true, false, true), receivedModes);
+    assertEquals(List.of(true, false, true, false), publishedModes);
+  }
+
+  public void testCapacityCopyPreservesLocalFlag() {
+    SharedResourcePortalTest.MemorySynchronizer synchronizer = new SharedResourcePortalTest.MemorySynchronizer();
+    SharedResourceRequestResult<SharedResourceCapacity> result = CMSharedResource.copyCapacitiesTo(synchronizer,
+        List.of(new CapacityInformation("local", 5, 0, State.ACTIVE, true)), false);
+    assertTrue(String.valueOf(result.getException()), result.isSuccess());
+    SharedResourceRequestResult<SharedResourceCapacity> read =
+        synchronizer.read(CMSharedResource.XYNA_CAP_SR_DEF, List.of("local"));
+    assertTrue(String.valueOf(read.getException()), read.isSuccess());
+    assertTrue(read.getResources().get(0).getValue().local);
+  }
+
+  private void assertCopiedCapacities(SharedResourceSynchronizer synchronizer, byte expectedVersion) {
+    SharedResourceRequestResult<SharedResourceCapacity> result =
+        synchronizer.read(CMSharedResource.XYNA_CAP_SR_DEF, List.of("first", "second"));
+    assertTrue(String.valueOf(result.getException()), result.isSuccess());
+    assertEquals(2, result.getResources().size());
+    SharedResourceInstance<SharedResourceCapacity> first = result.getResources().get(0);
+    SharedResourceInstance<SharedResourceCapacity> second = result.getResources().get(1);
+    assertEquals(expectedVersion, first.getVersion());
+    assertEquals(expectedVersion, second.getVersion());
+    assertEquals("first", first.getId());
+    assertEquals(5, first.getValue().cardinality);
+    assertEquals("ACTIVE", first.getValue().stateString);
+    assertFalse(first.getValue().local);
+    assertEquals("second", second.getId());
+    assertEquals(3, second.getValue().cardinality);
+    assertEquals("DISABLED", second.getValue().stateString);
+    assertEquals(first.getCreated(), second.getCreated());
+    assertNotNull(first.getCreated());
   }
 
   public void testRejectsUnknownTypesAndUnavailableSynchronizers() throws Exception {
