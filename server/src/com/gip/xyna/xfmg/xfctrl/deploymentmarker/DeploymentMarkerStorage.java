@@ -307,14 +307,6 @@ public class DeploymentMarkerStorage {
     }
   }
   
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public List<DeploymentMarker> searchDeploymentTasks(com.gip.xyna.utils.collections.Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException {
-    return this.searchDeploymentTasks((java.util.Optional<? extends DeploymentItemIdentifier>) deploymentItem.adapt(), revision);
-  }
-  
   public List<DeploymentMarker> searchDeploymentTasks(Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException {
     List<DeploymentTaskStorable> taskStorables;
     ODSConnection con = ods.openConnection(ODSConnectionType.HISTORY);
@@ -363,14 +355,6 @@ public class DeploymentMarkerStorage {
     }
   }
 
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public List<DeploymentMarker> searchDeploymentTags(com.gip.xyna.utils.collections.Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException {
-    return this.searchDeploymentTags((java.util.Optional<? extends DeploymentItemIdentifier>) deploymentItem.adapt(), revision);
-  }
-  
   public List<DeploymentMarker> searchDeploymentTags(Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException {
     ODSConnection con = ods.openConnection(ODSConnectionType.HISTORY);
     try {

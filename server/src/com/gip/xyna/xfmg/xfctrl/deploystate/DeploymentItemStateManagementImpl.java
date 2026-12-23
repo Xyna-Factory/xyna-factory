@@ -499,29 +499,12 @@ public class DeploymentItemStateManagementImpl extends FunctionGroup implements 
   public void undeploy(String fqName, DeploymentContext ctx, long revision) {
     lazyCreateOrGet(revision).undeploy(fqName, ctx);
   }
-
-
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public void deployFinished(String fqName, DeploymentTransition transition, boolean copiedXMLFromSaved, com.gip.xyna.utils.collections.Optional<Throwable> deploymentException, long revision) {
-    lazyCreateOrGet(revision).deployFinished(fqName, transition, copiedXMLFromSaved, deploymentException.adapt());
-  }
   
   
   public void deployFinished(String fqName, DeploymentTransition transition, boolean copiedXMLFromSaved, Optional<Throwable> deploymentException, long revision) {
     lazyCreateOrGet(revision).deployFinished(fqName, transition, copiedXMLFromSaved, deploymentException);
   }
 
-
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public void buildFinished(String fqName, com.gip.xyna.utils.collections.Optional<Throwable> buildException, long revision) {
-    lazyCreateOrGet(revision).buildFinished(fqName, buildException.adapt());
-  }
   
   public void buildFinished(String fqName, Optional<Throwable> buildException, long revision) {
     lazyCreateOrGet(revision).buildFinished(fqName, buildException);

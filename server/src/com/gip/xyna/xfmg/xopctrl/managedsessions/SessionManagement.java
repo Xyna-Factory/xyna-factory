@@ -210,17 +210,8 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
   public SessionCredentials getNewSession(User user, boolean force) throws PersistenceLayerException, XFMG_DuplicateSessionException {
     return createSession(new XynaUserCredentials(user.getName(), user.getPassword()), Optional.ofNullable(user.getRole()), force);
   }
-  
 
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public SessionCredentials createSession(XynaUserCredentials credentials, com.gip.xyna.utils.collections.Optional<String> roleName, boolean force) throws PersistenceLayerException, XFMG_DuplicateSessionException {
-    return this.createSession(credentials, (java.util.Optional<String>) roleName.adapt(), force);
-  }
-  
-  
+
   public SessionCredentials createSession(XynaUserCredentials credentials, Optional<String> roleName, boolean force) throws PersistenceLayerException, XFMG_DuplicateSessionException {
     Role role;
     if (roleName.isPresent()) {
@@ -238,15 +229,6 @@ public class SessionManagement extends FunctionGroup implements IPropertyChangeL
   }
 
 
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public SessionCredentials createSession(XynaUserCredentials credentials, com.gip.xyna.utils.collections.Optional<String> roleName, boolean force, boolean multipleSessionsAllowed) throws PersistenceLayerException, XFMG_DuplicateSessionException {
-    return this.createSession(credentials, (java.util.Optional<String>) roleName.adapt(), force, multipleSessionsAllowed);
-  }
-  
-  
   public SessionCredentials createSession(XynaUserCredentials credentials, Optional<String> roleName, boolean force, boolean multipleSessionsAllowed) throws PersistenceLayerException, XFMG_DuplicateSessionException {
     
     if (!force && !multipleSessionsAllowed) {

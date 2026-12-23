@@ -1883,17 +1883,6 @@ public class XynaMultiChannelPortal extends XynaMultiChannelPortalBase {
   }
 
 
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  @AccessControlled(associatedRight = Rights.SESSION_CREATION)
-  public SessionCredentials createSession(XynaUserCredentials credentials, com.gip.xyna.utils.collections.Optional<String> roleName, boolean force)
-      throws PersistenceLayerException, XFMG_DuplicateSessionException {
-    return getXynaFactoryManagementPortal().createSession(credentials, roleName.adapt(), force);
-  }
-  
-
   @AccessControlled(associatedRight = Rights.SESSION_CREATION)
   public boolean authorizeSession(String sessionId, String token, String roleName) throws PersistenceLayerException,
                   XFMG_UnknownSessionIDException, XFMG_SESSION_AUTHENTICATION_FAILED, XFMG_DuplicateSessionException {

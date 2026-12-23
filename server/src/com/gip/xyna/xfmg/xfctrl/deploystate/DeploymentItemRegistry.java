@@ -41,21 +41,9 @@ public interface DeploymentItemRegistry {
   public void collectUsingObjectsInContext(String fqName, DeploymentContext ctx);
   
   public void undeploy(String fqName, DeploymentContext ctx);
-  
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public void deployFinished(String fqName, DeploymentTransition transition, boolean copiedXMLFromSaved, com.gip.xyna.utils.collections.Optional<? extends Throwable> deploymentException);
-  
+
   public void deployFinished(String fqName, DeploymentTransition transition, boolean copiedXMLFromSaved, Optional<? extends Throwable> deploymentException);
 
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public void buildFinished(String fqName, com.gip.xyna.utils.collections.Optional<? extends Throwable> buildException);
-  
   public void buildFinished(String fqName, Optional<? extends Throwable> buildException);
 
   public void update(DeploymentItem di, Set<DeploymentLocation> locations);

@@ -338,15 +338,6 @@ public class DeploymentItemStateImpl extends DeploymentItemIdentificationBase im
   }
 
 
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public boolean deploymentTransition(DeploymentTransition transition, boolean fromSaved, com.gip.xyna.utils.collections.Optional<? extends Throwable> deploymentException) {
-    return this.deploymentTransition(transition, fromSaved, (java.util.Optional<? extends Throwable>) deploymentException.adapt());
-  }
-  
-  
   public boolean deploymentTransition(DeploymentTransition transition, boolean fromSaved, Optional<? extends Throwable> deploymentException) {
     boolean changed = false;
     if (transition != null) {
@@ -408,15 +399,6 @@ public class DeploymentItemStateImpl extends DeploymentItemIdentificationBase im
       }
     }
     return changed;
-  }
-
-
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public void setBuildError(com.gip.xyna.utils.collections.Optional<? extends Throwable> buildException) {
-    buildError = handleException(buildException.adapt());
   }
   
   
