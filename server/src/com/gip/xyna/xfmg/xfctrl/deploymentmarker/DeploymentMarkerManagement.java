@@ -98,27 +98,11 @@ public class DeploymentMarkerManagement extends FunctionGroup {
   public void moveDeploymentMarker(DeploymentItemIdentifier oldDeploymentItem, DeploymentItemIdentifier newDeploymentItem, Long revision) throws PersistenceLayerException {
     storage.moveDeploymentMarker(oldDeploymentItem, newDeploymentItem, revision);
   }
-  
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public List<DeploymentMarker> searchDeploymentTags(com.gip.xyna.utils.collections.Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException, XNWH_SelectParserException, XNWH_InvalidSelectStatementException, XNWH_OBJECT_NOT_FOUND_FOR_PRIMARY_KEY {
-    return storage.searchDeploymentTags(deploymentItem.adapt(), revision);
-  }
-  
+
   public List<DeploymentMarker> searchDeploymentTags(Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException, XNWH_SelectParserException, XNWH_InvalidSelectStatementException, XNWH_OBJECT_NOT_FOUND_FOR_PRIMARY_KEY {
     return storage.searchDeploymentTags(deploymentItem, revision);
   }
 
-  /**
-  * @deprecated use java.util.Optional instead
-  */
-  @Deprecated
-  public List<DeploymentMarker> searchDeploymentTasks(com.gip.xyna.utils.collections.Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException, XNWH_SelectParserException, XNWH_InvalidSelectStatementException, XNWH_OBJECT_NOT_FOUND_FOR_PRIMARY_KEY {
-    return storage.searchDeploymentTasks(deploymentItem.adapt(), revision);
-  }
-  
   public List<DeploymentMarker> searchDeploymentTasks(Optional<? extends DeploymentItemIdentifier> deploymentItem, Long revision) throws PersistenceLayerException, XNWH_SelectParserException, XNWH_InvalidSelectStatementException, XNWH_OBJECT_NOT_FOUND_FOR_PRIMARY_KEY {
     return storage.searchDeploymentTasks(deploymentItem, revision);
   }

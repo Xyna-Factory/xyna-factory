@@ -178,13 +178,6 @@ public class XynaFactoryManagementMock extends XynaFactoryManagementBase {
     return null;
   }
 
-  public SessionCredentials createSession(XynaUserCredentials credentials,
-      com.gip.xyna.utils.collections.Optional<String> roleName, boolean force)
-      throws PersistenceLayerException, XFMG_DuplicateSessionException {
-    // TODO Auto-generated method stub
-    return null;
-  }
-
   public SessionCredentials createSession(XynaUserCredentials credentials, Optional<String> roleName, boolean force)
       throws PersistenceLayerException, XFMG_DuplicateSessionException {
     // TODO Auto-generated method stub
