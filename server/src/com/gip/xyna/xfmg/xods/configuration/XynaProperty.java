@@ -1,6 +1,6 @@
 /*
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
- * Copyright 2024 Xyna GmbH, Germany
+ * Copyright 2026 Xyna GmbH, Germany
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -217,6 +217,11 @@ public interface XynaProperty {
       setDefaultDocumentation(DocumentationLanguage.DE,
                               "Beim automatischen Anlegen neuer CodeGroups wird die Anzahl der Ziffern "+
                               "im ExceptionCode durch diese Property bestimmt.");
+  //
+  public static final XynaPropertyBoolean GENERATE_UUID_EXCEPTION_CODES = 
+      new XynaPropertyBoolean("xyna.exceptions.codegroup.extension.uuids", false).
+      setDefaultDocumentation(DocumentationLanguage.EN, "Should UUIDs be used when generating exception codes?").
+      setDefaultDocumentation(DocumentationLanguage.DE, "Sollen UUIDs zur Generierung von ExceptionCodes verwendet werden?");
 
   
   /**
