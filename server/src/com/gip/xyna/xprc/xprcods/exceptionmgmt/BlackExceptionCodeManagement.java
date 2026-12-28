@@ -1,6 +1,6 @@
 /*
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
- * Copyright 2022 Xyna GmbH, Germany
+ * Copyright 2026 Xyna GmbH, Germany
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -40,6 +41,7 @@ import com.gip.xyna.utils.exceptions.exceptioncode.NoCodeAvailableException;
 import com.gip.xyna.utils.exceptions.exceptioncode.OverlappingCodePatternException;
 import com.gip.xyna.utils.exceptions.utils.XMLUtils;
 import com.gip.xyna.xfmg.xods.configuration.XynaProperty;
+import com.gip.xyna.xfmg.xods.configuration.XynaPropertyUtils.UserType;
 import com.gip.xyna.xnwh.persistence.ODS;
 import com.gip.xyna.xnwh.persistence.ODSConnection;
 import com.gip.xyna.xnwh.persistence.ODSConnectionType;
@@ -107,10 +109,11 @@ public class BlackExceptionCodeManagement extends com.gip.xyna.utils.exceptions.
     ods.registerStorable(CodeGroupStorable.class);
     ods.registerStorable(CodePatternStorable.class);
     String user = getClass().getSimpleName();
-    XynaProperty.RELOAD_FROM_STORAGE_EACH_ACTION.registerDependency(user);
-    XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION.registerDependency(user);
-    XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_DEFAULTPATTERN.registerDependency(user);
-    XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_DEFAULTPADDING.registerDependency(user);
+    XynaProperty.RELOAD_FROM_STORAGE_EACH_ACTION.registerDependency(UserType.XynaFactory, user);
+    XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION.registerDependency(UserType.XynaFactory, user);
+    XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_DEFAULTPATTERN.registerDependency(UserType.XynaFactory, user);
+    XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_DEFAULTPADDING.registerDependency(UserType.XynaFactory, user);
+    XynaProperty.GENERATE_UUID_EXCEPTION_CODES.registerDependency(UserType.XynaFactory, user);
   }
 
 
@@ -237,51 +240,60 @@ public class BlackExceptionCodeManagement extends com.gip.xyna.utils.exceptions.
       if (XynaProperty.RELOAD_FROM_STORAGE_EACH_ACTION.get()) {
         loadExceptionManagement(con);
       }
-      /*
-       * XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION
-       * default = true.
-       * 
-       * auswirkungen für createNewExceptionCode:
-       * falls true, wird:
-       * 1) bei einer nicht gefundenen codegruppe eine neue erstellt
-       * 2) falls keine codes für das codepattern verfügbar: ein neues codepattern mit länge 100 wird erstellt.
-       *    das codepattern sieht genauso aus wie ein schon vorhandenes zur codegruppe. falls die codegruppe noch kein
-       *    pattern enthält, wird ein pattern der form XYNA-[[]] angelegt.
-       * falls false, wird in den oben genannten fällen ein fehler geworfen
-       */
+
+
       String ret = null;
-      try {
-        ret = createExceptionCode(codeGroupName);
-      } catch (CodeGroupUnknownException e) {
-        if (XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION.get()) {
-          initNewCodeGroup(codeGroupName);
-          ret = createExceptionCode(codeGroupName);
-        } else {
-          throw e;
+      if (XynaProperty.GENERATE_UUID_EXCEPTION_CODES.get()) {
+        if (codeGroupName == null) {
+          throw new IllegalArgumentException("codeGroupName must not be null");
         }
-      } catch (NoCodeAvailableException e) {
-        if (XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION.get()) {
-          CodeRange range = null;
-          try {
-            CodeGroup[] codeGroups = getCodeGroups();
-            for (CodeGroup codeGroup : codeGroups) {
-              if (codeGroup.getCodeGroupName().equals(codeGroupName) && codeGroup.getPatterns().size() > 0) {
-                range = findFreeCodeRange(codeGroupName, codeGroup.getPattern(0).getPrefix() + "[[]]"
-                                + codeGroup.getPattern(0).getSuffix(), codeGroup.getPattern(0).getPadding(),
-                                          DEFAULT_RANGE);
-                break;
-              }
-            }          
-          } catch (InvalidPatternException e1) {
-            //programmierfehler
-            throw new RuntimeException(e1);
-          }
-          addExceptionCodePattern( codeGroupName, range );
-          
+        ret = String.format("UUID-%s", UUID.randomUUID().toString());
+      } else {
+        /*
+         * XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION
+         * default = true.
+         * 
+         * auswirkungen für createNewExceptionCode:
+         * falls true, wird:
+         * 1) bei einer nicht gefundenen codegruppe eine neue erstellt
+         * 2) falls keine codes für das codepattern verfügbar: ein neues codepattern mit länge 100 wird erstellt.
+         *    das codepattern sieht genauso aus wie ein schon vorhandenes zur codegruppe. falls die codegruppe noch kein
+         *    pattern enthält, wird ein pattern der form XYNA-[[]] angelegt.
+         * falls false, wird in den oben genannten fällen ein fehler geworfen
+         */
+        try {
           ret = createExceptionCode(codeGroupName);
-        } else {
-          throw e;
-        }        
+        } catch (CodeGroupUnknownException e) {
+          if (XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION.get()) {
+            initNewCodeGroup(codeGroupName);
+            ret = createExceptionCode(codeGroupName);
+          } else {
+            throw e;
+          }
+        } catch (NoCodeAvailableException e) {
+          if (XynaProperty.AUTOMATIC_CODEGROUP_GENERATION_AND_EXTENSION.get()) {
+            CodeRange range = null;
+            try {
+              CodeGroup[] codeGroups = getCodeGroups();
+              for (CodeGroup codeGroup : codeGroups) {
+                if (codeGroup.getCodeGroupName().equals(codeGroupName) && codeGroup.getPatterns().size() > 0) {
+                  range = findFreeCodeRange(codeGroupName, codeGroup.getPattern(0).getPrefix() + "[[]]"
+                                  + codeGroup.getPattern(0).getSuffix(), codeGroup.getPattern(0).getPadding(),
+                                            DEFAULT_RANGE);
+                  break;
+                }
+              }
+            } catch (InvalidPatternException e1) {
+              //programmierfehler
+              throw new RuntimeException(e1);
+            }
+            addExceptionCodePattern( codeGroupName, range );
+
+            ret = createExceptionCode(codeGroupName);
+          } else {
+            throw e;
+          }
+        }
       }
       saveExceptionManagement(con);
       con.commit();

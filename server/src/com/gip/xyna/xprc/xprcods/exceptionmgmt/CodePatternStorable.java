@@ -1,6 +1,6 @@
 /*
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
- * Copyright 2022 Xyna GmbH, Germany
+ * Copyright 2026 Xyna GmbH, Germany
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,7 +52,7 @@ public class CodePatternStorable extends Storable<CodePatternStorable> {
   @Column(name="id", size=100)
   private String id;
   
-  @Column(name="codeGroupName", size=20)
+  @Column(name="codeGroupName", size=50)
   private String codeGroupName;
   
   @Column(name="prefix", size=30)
