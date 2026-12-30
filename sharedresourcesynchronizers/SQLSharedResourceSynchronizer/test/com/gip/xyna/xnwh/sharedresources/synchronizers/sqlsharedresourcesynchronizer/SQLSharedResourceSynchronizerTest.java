@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import com.gip.xyna.utils.db.DBConnectionData;
+import com.gip.xyna.utils.db.DBConnectionData.Type;
 import com.gip.xyna.utils.timing.Duration;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceDefinition;
 import com.gip.xyna.xnwh.sharedresources.SharedResourceInstance;
@@ -195,6 +196,18 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
 
     assertEquals(TimeUnit.SECONDS.toNanos(60), field("validationIdleThresholdNanos").getLong(defaultSynchronizer));
     assertEquals(TimeUnit.MINUTES.toNanos(5), field("validationIdleThresholdNanos").getLong(configuredSynchronizer));
+  }
+
+  public void testCreateTableStatementUsesDatabaseSpecificTypes() {
+    assertEquals("CREATE TABLE IF NOT EXISTS test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created BIGINT, sr_data BYTEA, PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.POSTGRESQL));
+    assertEquals("CREATE TABLE test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created NUMBER(19), sr_data BLOB, PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.Oracle));
+    assertEquals("CREATE TABLE IF NOT EXISTS test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created BIGINT, sr_data MEDIUMBLOB, PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.MySQL));
   }
 
   private SharedResourceDefinition<String> resource() {
