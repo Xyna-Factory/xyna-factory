@@ -452,6 +452,18 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
     };
   }
 
+  public void testCreateTableStatementUsesDatabaseSpecificTypes() {
+    assertEquals("CREATE TABLE IF NOT EXISTS test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created BIGINT, sr_data BYTEA, PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.POSTGRESQL));
+    assertEquals("CREATE TABLE test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created NUMBER(19), sr_data BLOB, PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.Oracle));
+    assertEquals("CREATE TABLE IF NOT EXISTS test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created BIGINT, sr_data MEDIUMBLOB, PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.MySQL));
+  }
+
   private SharedResourceDefinition<String> resource() {
     return new SharedResourceDefinition<String>("test") {
       @Override

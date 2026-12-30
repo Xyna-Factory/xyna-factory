@@ -77,7 +77,6 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
   }
 
 
-  private String CREATE_TABLE_STATEMENT;
   private String INSERT_TEMPLATE;
   private String DELETE_TEMPLATE;
   private String SELECT_TEMPLATE;
@@ -153,6 +152,23 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     return result;
   }
 
+  static String createTableStatement(String tableName, Type type) {
+    String ifNotExists = type == Type.Oracle ? "" : "IF NOT EXISTS ";
+    String createdType = type == Type.Oracle ? "NUMBER(19)" : "BIGINT";
+    String dataType;
+    if (type == Type.POSTGRESQL) {
+      dataType = "BYTEA";
+    } else if (type == Type.Oracle) {
+      dataType = "BLOB";
+    } else {
+      dataType = "MEDIUMBLOB";
+    }
+    String version = "";
+    return String.format("CREATE TABLE %s%s (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                         + "sr_created %s, sr_data %s, sr_version %s PRIMARY KEY (sr_path, sr_id))",
+                         ifNotExists, tableName, createdType, dataType, version);
+  }
+
 
   public SQLSharedResourceSynchronizer(String tableName, String url, String username, String password, int numConnections,
                                        int concurrentModificationRetries, Duration connectionTimeout, Duration socketTimeout,
@@ -161,10 +177,8 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     if (idleThresholdNanos < 0) {
       throw new IllegalArgumentException("Connection validation idle threshold must not be negative");
     }
-    CREATE_TABLE_STATEMENT = String
-        .format("CREATE TABLE IF NOT EXISTS %s (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, sr_created BIGINT NULL, sr_data {{BINTYPE}} NULL DEFAULT NULL, sr_version {{VERSIONCOLUMN}}, PRIMARY KEY (sr_path, sr_id))",
-                tableName);
     DELETE_TEMPLATE = String.format("DELETE FROM %s WHERE sr_id IN (", tableName);
+    INSERT_TEMPLATE = String.format("INSERT INTO %s (sr_path, sr_id, sr_created, sr_data) VALUES\n", tableName);
     INSERT_TEMPLATE = String.format("INSERT INTO %s (sr_path, sr_id, sr_created, sr_data, sr_version) VALUES\n", tableName);
     SELECT_TEMPLATE = String.format("SELECT sr_path, sr_id, sr_created, sr_data, sr_version FROM %s WHERE sr_path = ? AND sr_id IN (", tableName);
     SELECT_ALL_TEMPLATE = String.format("SELECT sr_path, sr_id, sr_created, sr_data, sr_version FROM %s WHERE sr_path = ?", tableName);
@@ -210,7 +224,9 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
       cdb.connectTimeoutInSeconds((int) connectionTimeout.getDuration(TimeUnit.SECONDS));
       cdb.autoCommit(true);
       connectionData = cdb.build();
+      String createTableStatement = createTableStatement(tableName, connectionData.getType());
       try (Connection c = connectionData.createConnection()) {
+        try (PreparedStatement stmt = c.prepareStatement(createTableStatement)) {
         ensureTable(c);
       } catch (Exception e) {
         logger.error("Error during table check", e);
