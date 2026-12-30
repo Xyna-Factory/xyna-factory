@@ -186,7 +186,6 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
       throw new IllegalArgumentException("Connection validation idle threshold must not be negative");
     }
     DELETE_TEMPLATE = String.format("DELETE FROM %s WHERE sr_id IN (", tableName);
-    INSERT_TEMPLATE = String.format("INSERT INTO %s (sr_path, sr_id, sr_created, sr_data) VALUES\n", tableName);
     INSERT_TEMPLATE = String.format("INSERT INTO %s (sr_path, sr_id, sr_created, sr_data, sr_version) VALUES\n", tableName);
     SELECT_TEMPLATE = String.format("SELECT sr_path, sr_id, sr_created, sr_data, sr_version FROM %s WHERE sr_path = ? AND sr_id IN (", tableName);
     SELECT_ALL_TEMPLATE = String.format("SELECT sr_path, sr_id, sr_created, sr_data, sr_version FROM %s WHERE sr_path = ?", tableName);
@@ -270,8 +269,8 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
       statement.execute();
     }
     if (!hasVersionColumn(connection)) {
-      String alter = "ALTER TABLE " + tableName + (type == Type.Oracle ? " ADD sr_version " : " ADD COLUMN sr_version ")
-          + versionColumn(type);
+      String column = type == Type.Oracle ? "" : "COLUMN ";
+      String alter = String.format("ALTER TABLE %s ADD %ssr_version %s", tableName, column, versionColumn(type));
       try (PreparedStatement statement = connection.prepareStatement(alter)) {
         statement.execute();
       } catch (SQLException e) {
