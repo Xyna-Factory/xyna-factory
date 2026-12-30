@@ -422,6 +422,33 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
     assertTrue(connection.statements.stream().anyMatch(sql -> sql.startsWith("ALTER TABLE") && sql.contains(versionColumn)));
   }
 
+  public void testOracleSchemaUpgradesExistingTable() throws Exception {
+    connectionData.type = Type.Oracle;
+    TestConnection connection = new TestConnection(true, false);
+    connection.versionColumn = false;
+
+    synchronizer.ensureTable(connection.proxy);
+
+    assertTrue(connection.statements.contains("ALTER TABLE test ADD sr_version NUMBER(3) DEFAULT 0 NOT NULL "
+                                              + "CHECK (sr_version BETWEEN -128 AND 127)"));
+    assertEquals(1, connection.alters);
+    assertTrue(connection.versionColumn);
+  }
+
+  public void testOracleSchemaPropagatesCreateErrors() throws Exception {
+    connectionData.type = Type.Oracle;
+    for (int errorCode : new int[] { 955, 1031 }) {
+      TestConnection connection = new TestConnection(true, false);
+      connection.createErrorCode = errorCode;
+      try {
+        synchronizer.ensureTable(connection.proxy);
+        fail("Expected table creation to fail");
+      } catch (SQLException expected) {
+        assertEquals(errorCode, expected.getErrorCode());
+      }
+    }
+  }
+
   private Map<String, Object> row(String id, Integer version, String data) {
     Map<String, Object> row = new HashMap<>();
     row.put("sr_id", id);
@@ -450,6 +477,20 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
         return new SharedResourceInstance<>(id, created, text.substring(2), version);
       }
     };
+  }
+
+  public void testCreateTableStatementUsesDatabaseSpecificTypes() {
+    assertEquals("CREATE TABLE IF NOT EXISTS test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created BIGINT, sr_data BYTEA, sr_version SMALLINT NOT NULL DEFAULT 0 "
+                 + "CHECK (sr_version BETWEEN -128 AND 127), PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.POSTGRESQL));
+    assertEquals("CREATE TABLE IF NOT EXISTS test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created NUMBER(19), sr_data BLOB, sr_version NUMBER(3) DEFAULT 0 NOT NULL "
+                 + "CHECK (sr_version BETWEEN -128 AND 127), PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.Oracle));
+    assertEquals("CREATE TABLE IF NOT EXISTS test (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                 + "sr_created BIGINT, sr_data MEDIUMBLOB, sr_version TINYINT NOT NULL DEFAULT 0, PRIMARY KEY (sr_path, sr_id))",
+                 SQLSharedResourceSynchronizer.createTableStatement("test", Type.MySQL));
   }
 
   private SharedResourceDefinition<String> resource() {
@@ -555,6 +596,7 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
     private boolean alterFails;
     private boolean concurrentColumnAddition;
     private int alters;
+    private int createErrorCode;
 
     private TestConnection(boolean valid, boolean validationFails) {
       this.valid = valid;
@@ -614,6 +656,9 @@ public class SQLSharedResourceSynchronizerTest extends TestCase {
                     closedStatements++;
                     return null;
                   case "execute":
+                    if (sql.startsWith("CREATE TABLE") && createErrorCode != 0) {
+                      throw new SQLException("Create failed", "", createErrorCode);
+                    }
                     if (sql.startsWith("CREATE TABLE") && !tableExists) {
                       tableExists = true;
                       versionColumn = sql.contains("sr_version");

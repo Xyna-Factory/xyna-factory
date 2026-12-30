@@ -77,7 +77,6 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
   }
 
 
-  private String CREATE_TABLE_STATEMENT;
   private String INSERT_TEMPLATE;
   private String DELETE_TEMPLATE;
   private String SELECT_TEMPLATE;
@@ -153,6 +152,31 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     return result;
   }
 
+  static String createTableStatement(String tableName, Type type) {
+    String createdType = type == Type.Oracle ? "NUMBER(19)" : "BIGINT";
+    String dataType;
+    if (type == Type.POSTGRESQL) {
+      dataType = "BYTEA";
+    } else if (type == Type.Oracle) {
+      dataType = "BLOB";
+    } else {
+      dataType = "MEDIUMBLOB";
+    }
+    return String.format("CREATE TABLE IF NOT EXISTS %s (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, "
+                         + "sr_created %s, sr_data %s, sr_version %s, PRIMARY KEY (sr_path, sr_id))",
+                         tableName, createdType, dataType, versionColumn(type));
+  }
+
+  private static String versionColumn(Type type) {
+    if (type == Type.Oracle) {
+      return "NUMBER(3) DEFAULT 0 NOT NULL CHECK (sr_version BETWEEN -128 AND 127)";
+    }
+    boolean postgres = type == Type.POSTGRESQL;
+    String versionType = postgres ? "SMALLINT" : "TINYINT";
+    String versionConstraint = postgres ? " CHECK (sr_version BETWEEN -128 AND 127)" : "";
+    return versionType + " NOT NULL DEFAULT 0" + versionConstraint;
+  }
+
 
   public SQLSharedResourceSynchronizer(String tableName, String url, String username, String password, int numConnections,
                                        int concurrentModificationRetries, Duration connectionTimeout, Duration socketTimeout,
@@ -161,9 +185,6 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
     if (idleThresholdNanos < 0) {
       throw new IllegalArgumentException("Connection validation idle threshold must not be negative");
     }
-    CREATE_TABLE_STATEMENT = String
-        .format("CREATE TABLE IF NOT EXISTS %s (sr_path VARCHAR(128) NOT NULL, sr_id VARCHAR(128) NOT NULL, sr_created BIGINT NULL, sr_data {{BINTYPE}} NULL DEFAULT NULL, sr_version {{VERSIONCOLUMN}}, PRIMARY KEY (sr_path, sr_id))",
-                tableName);
     DELETE_TEMPLATE = String.format("DELETE FROM %s WHERE sr_id IN (", tableName);
     INSERT_TEMPLATE = String.format("INSERT INTO %s (sr_path, sr_id, sr_created, sr_data, sr_version) VALUES\n", tableName);
     SELECT_TEMPLATE = String.format("SELECT sr_path, sr_id, sr_created, sr_data, sr_version FROM %s WHERE sr_path = ? AND sr_id IN (", tableName);
@@ -242,17 +263,14 @@ public class SQLSharedResourceSynchronizer implements SharedResourceSynchronizer
 
 
   void ensureTable(Connection connection) throws SQLException {
-    boolean postgres = connectionData.getType() == Type.POSTGRESQL;
-    String versionType = postgres ? "SMALLINT" : "TINYINT";
-    String versionConstraint = postgres ? " CHECK (sr_version BETWEEN -128 AND 127)" : "";
-    String versionColumn = versionType + " NOT NULL DEFAULT 0" + versionConstraint;
-    String createTableStatement = CREATE_TABLE_STATEMENT.replace("{{BINTYPE}}", postgres ? "BYTEA" : "MEDIUMBLOB")
-        .replace("{{VERSIONCOLUMN}}", versionColumn);
+    Type type = connectionData.getType();
+    String createTableStatement = createTableStatement(tableName, type);
     try (PreparedStatement statement = connection.prepareStatement(createTableStatement)) {
       statement.execute();
     }
     if (!hasVersionColumn(connection)) {
-      String alter = "ALTER TABLE " + tableName + " ADD COLUMN sr_version " + versionColumn;
+      String column = type == Type.Oracle ? "" : "COLUMN ";
+      String alter = String.format("ALTER TABLE %s ADD %ssr_version %s", tableName, column, versionColumn(type));
       try (PreparedStatement statement = connection.prepareStatement(alter)) {
         statement.execute();
       } catch (SQLException e) {
