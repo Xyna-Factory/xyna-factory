@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.gip.xyna.xnwh.persistence.ODSConnection;
 import com.gip.xyna.xnwh.persistence.ODSConnectionType;
@@ -246,9 +247,9 @@ public class ReferenceStorage {
     @Override
     public void executeAndCommit(ODSConnection con) throws PersistenceLayerException {
       Collection<ReferenceStorable> candidates = con.loadCollection(ReferenceStorable.class);
-      candidates.removeIf(x -> !x.getPath().equals(path));
-      candidates.removeIf(x -> !x.getWorkspace().equals(revision));
-      candidates.removeIf(x -> !x.getObjectName().equals(objectName));
+      candidates.removeIf(x -> !Objects.equals(x.getPath(), path));
+      candidates.removeIf(x -> !Objects.equals(x.getWorkspace(), revision));
+      candidates.removeIf(x -> !Objects.equals(x.getObjectName(), objectName));
       for(ReferenceStorable storable : candidates) {
         con.deleteOneRow(storable);
       }
