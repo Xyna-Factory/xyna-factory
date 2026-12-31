@@ -22,7 +22,10 @@ package com.gip.xyna.idgeneration;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -305,8 +308,13 @@ public class IDGenerator extends FunctionGroup {
                 public List<Pair<String, Long>> executeAndCommit(ODSConnection con) throws PersistenceLayerException {
                   Collection<GeneratedIDsStorable> data = con.loadCollection(GeneratedIDsStorable.class);
                   List<Pair<String, Long>> result = new ArrayList<>();
-                  for(GeneratedIDsStorable instance : data) {
-                    result.add(new Pair<String, Long>(instance.getRealm(), instance.getLastStoredId()));
+                  Map<String, Long> highestPerRealm = new HashMap<>();
+                  for (GeneratedIDsStorable instance : data) {
+                    highestPerRealm.putIfAbsent(instance.getRealm(), instance.getLastStoredId());
+                    highestPerRealm.compute(instance.getRealm(), (realm, old) -> Math.max(old, instance.getLastStoredId()));
+                  }
+                  for (Entry<String, Long> entry : highestPerRealm.entrySet()) {
+                    result.add(new Pair<>(entry.getKey(), entry.getValue()));
                   }
                   return result;
                 }
